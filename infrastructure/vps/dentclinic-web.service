@@ -1,0 +1,21 @@
+[Unit]
+Description=DentClinic AI DZ — Web (Next.js standalone)
+After=network.target dentclinic-api.service
+
+[Service]
+Type=simple
+User=dentclinic
+WorkingDirectory=/opt/dentclinic/apps/web/.next/standalone/apps/web
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=HOSTNAME=127.0.0.1
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

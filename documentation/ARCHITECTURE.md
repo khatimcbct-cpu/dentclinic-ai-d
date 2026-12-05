@@ -1,0 +1,80 @@
+# Architecture
+
+## Deployment model
+
+```
+                        ┌──────────────── one clinic installation (cPanel or VPS) ────────────────┐
+ Browser ── HTTPS ──▶   │  Next.js web (standalone)  ── /api/* rewrite ──▶  NestJS API  ──▶ MySQL 8 │
+ (staff)                │  :3000                                         :4000          (clinic DB)│
+                        │                                                 └──▶ STORAGE_DIR (files) │
+                        └─────────────────────────────────────────────────────────────────────────┘
+                                         │ Phase 7: installation ID, licence key, version only
+                                         ▼
+                              Central licence server (never receives patient data)
+```
+
+- **Separate installation per clinic.** Each clinic has its own database, files, keys and URL. No multi-tenant data mixing.
+- **Same origin.** The browser only talks to the web origin. Next.js proxies `/api/*` to the API (or Nginx routes `/api/` directly on a VPS), so session cookies stay first-party and no CORS is needed.
+- **Shared-hosting friendly.** Prisma uses the pure-JavaScript MariaDB driver adapter (no native query engine), Argon2 uses prebuilt `@node-rs` binaries, and Next.js produces a self-contained `standalone` server.
+
+## Monorepo
+
+| Package | Role |
+|---|---|
+| `apps/api` | NestJS modular monolith. One module per business domain. |
+| `apps/web` | Next.js App Router front-end. It is a client-rendered app shell; data comes from the API through TanStack Query. |
+| `packages/shared` | **Single source of truth for contracts**: Zod schemas (validated in the browser *and* by the API), permission catalogue, roles, constants, Algerian helpers (phone normalisation to E.164, 58 wilayas). |
+| `packages/database` | Prisma schema, SQL migrations, client factory, idempotent reference-data sync. |
+| `packages/translations` | FR (source), AR and EN messages. AR and EN must have exactly the same keys as FR (enforced by the type checker and tests). |
+| `packages/ui` | Accessible UI components (Radix-based, RTL-aware). |
+
+## API (NestJS)
+
+Request pipeline:
+
+1. `helmet`, `cookie-parser`, trust-proxy setting.
+2. **ThrottlerGuard**: 300 requests/min per IP globally; 10/min on login and password change.
+3. **AuthGuard**:
+   - Routes are private unless marked `@Public()`.
+   - Resolves the session cookie: the SHA-256 of the token is looked up, then idle and absolute expiry are checked.
+   - Loads the user's roles, effective permissions and branch scope **for every request**, so changes take effect immediately.
+   - Unsafe methods require a matching `Origin`/`Referer` and a valid CSRF token.
+   - Users with a pending forced password change can only reach the routes allowed in that state.
+4. **PermissionsGuard**: `@RequirePermissions('users.create', …)`.
+5. `StandardSchemaValidationPipe`: request bodies, queries and params are validated with the shared Zod schemas (`@Body({ schema })`).
+6. `HttpExceptionFilter`: all errors are returned as `{ statusCode, code, message, issues? }`. `code` is a translation key (`errors.*`) shown by the front-end in the user's language. Prisma constraint errors are mapped to 409/404 responses.
+
+Modules: `auth`, `setup`, `users`, `roles`, `settings`, `branches`, `audit`, `dashboard`, `reference`, `health`.
+
+Conventions:
+
+- Services own business rules and run multi-step writes in Prisma transactions.
+- Audit entries are written in the same transaction as the change they describe.
+- Branch scoping: users with `allBranches = false` only see the branches assigned to them. The scope is combined with other filters using `AND`, never by object spread.
+
+## Web (Next.js)
+
+- `(auth)` route group: `/login`, `/setup`, `/change-password`. `(app)` group: authenticated pages inside `AppShell`.
+- `proxy.ts` redirects visitors without a session cookie to `/login`. This is only an optimisation; the API is the authority.
+- The locale is stored in the `dc_locale` cookie and the user profile, and read on the server to render `<html lang dir>` without a flash. Arabic switches the whole layout to RTL (Radix `DirectionProvider`, logical CSS properties, mirrored charts).
+- Navigation and actions are hidden when the user lacks the permission, and the API enforces the same rule.
+- Forms use React Hook Form with the same Zod schemas as the API. Server validation issues are mapped back onto the fields.
+- Formatting: dates DD/MM/YYYY in `Africa/Algiers`, amounts in DZD, phones displayed in the Algerian format.
+
+## Data protection boundaries
+
+- Patient data (later phases) never leaves the clinic installation by default.
+- Future AI features (Phase 6) must minimise and pseudonymise data before any external call, and be disabled until the clinic explicitly configures them.
+- The future licence server only exchanges the installation ID, licence key, version and technical status. It uses signed licence tokens verified offline, with a grace period.
+
+## Roadmap
+
+| Phase | Scope |
+|---|---|
+| 1 ✅ | Foundation: auth, RBAC, settings, branches, audit, setup, dashboard, i18n |
+| 2 | Patients CRM, doctors, rooms, appointment calendar |
+| 3 | Dental chart (FDI), treatments, clinical records, documents |
+| 4 | Billing, payments (cash/CIB/EDAHABIA/CCP/transfer), quotes, expenses, reports |
+| 5 | SMS/WhatsApp reminders, notifications |
+| 6 | AI assistant and voice receptionist (FR/AR/Darija) |
+| 7 | Licence server, signed updates |

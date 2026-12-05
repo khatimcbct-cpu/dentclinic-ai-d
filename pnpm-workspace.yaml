@@ -1,0 +1,12 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# Native/postinstall builds we explicitly trust (pnpm blocks lifecycle scripts by default).
+onlyBuiltDependencies:
+  - "@prisma/engines"
+  - prisma
+  - "@node-rs/argon2"
+  - esbuild
+  - sharp
+  - unrs-resolver

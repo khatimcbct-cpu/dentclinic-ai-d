@@ -1,0 +1,86 @@
+/**
+ * Permission catalogue.
+ *
+ * This is the single source of truth for permission keys. At API start-up the
+ * catalogue is synchronised into the `permissions` table; system roles receive
+ * their default permissions only when a permission is created for the first
+ * time, so later changes made by a clinic administrator are never overwritten.
+ *
+ * New modules add their permissions here.
+ */
+export const SYSTEM_ROLES = [
+  'SUPER_ADMIN',
+  'CLINIC_ADMIN',
+  'RECEPTIONIST',
+  'DENTIST',
+  'ACCOUNTANT',
+  'MARKETING_MANAGER',
+  'BRANCH_MANAGER',
+] as const;
+export type SystemRoleKey = (typeof SYSTEM_ROLES)[number];
+
+export interface PermissionDefinition {
+  key: string;
+  module: string;
+  /** Sensitive permissions grant access to health or financial data or security settings. */
+  sensitive: boolean;
+  defaultRoles: readonly SystemRoleKey[];
+}
+
+const define = <const T extends readonly PermissionDefinition[]>(defs: T) => defs;
+
+export const PERMISSION_DEFINITIONS = define([
+  // Dashboard
+  {
+    key: 'dashboard.view',
+    module: 'dashboard',
+    sensitive: false,
+    defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'DENTIST', 'ACCOUNTANT', 'MARKETING_MANAGER', 'BRANCH_MANAGER'],
+  },
+  // Users
+  { key: 'users.view', module: 'users', sensitive: false, defaultRoles: ['CLINIC_ADMIN', 'BRANCH_MANAGER'] },
+  { key: 'users.create', module: 'users', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
+  { key: 'users.update', module: 'users', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
+  { key: 'users.deactivate', module: 'users', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
+  { key: 'users.reset_password', module: 'users', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
+  // Roles & permissions
+  { key: 'roles.view', module: 'roles', sensitive: false, defaultRoles: ['CLINIC_ADMIN'] },
+  { key: 'roles.manage', module: 'roles', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
+  // Clinic settings
+  { key: 'settings.view', module: 'settings', sensitive: false, defaultRoles: ['CLINIC_ADMIN', 'BRANCH_MANAGER'] },
+  { key: 'settings.update', module: 'settings', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
+  // Branches
+  {
+    key: 'branches.view',
+    module: 'branches',
+    sensitive: false,
+    defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'DENTIST', 'ACCOUNTANT', 'MARKETING_MANAGER', 'BRANCH_MANAGER'],
+  },
+  { key: 'branches.manage', module: 'branches', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
+  // Audit
+  { key: 'audit.view', module: 'audit', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
+]);
+
+export type PermissionKey = (typeof PERMISSION_DEFINITIONS)[number]['key'];
+export const PERMISSION_KEYS = PERMISSION_DEFINITIONS.map((p) => p.key) as PermissionKey[];
+
+export function isPermissionKey(value: string): value is PermissionKey {
+  return (PERMISSION_KEYS as string[]).includes(value);
+}
+
+/** SUPER_ADMIN implicitly has every permission and cannot be edited. */
+export const SUPER_ADMIN_ROLE: SystemRoleKey = 'SUPER_ADMIN';
+
+export function defaultPermissionsForRole(role: SystemRoleKey): PermissionKey[] {
+  if (role === SUPER_ADMIN_ROLE) return [...PERMISSION_KEYS];
+  return PERMISSION_DEFINITIONS.filter((p) =>
+    (p.defaultRoles as readonly SystemRoleKey[]).includes(role),
+  ).map((p) => p.key);
+}
+
+export function hasPermissions(
+  granted: readonly string[],
+  required: readonly PermissionKey[],
+): boolean {
+  return required.every((r) => granted.includes(r));
+}

@@ -1,0 +1,52 @@
+import { type DynamicModule, Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ConfigModule } from './config/config.module.js';
+import type { AppConfig } from './config/env.js';
+import { AuthGuard } from './common/guards/auth.guard.js';
+import { PermissionsGuard } from './common/guards/permissions.guard.js';
+import { PrismaModule } from './prisma/prisma.module.js';
+import { AuditModule } from './modules/audit/audit.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { BranchesModule } from './modules/branches/branches.module.js';
+import { DashboardModule } from './modules/dashboard/dashboard.module.js';
+import { RolesModule } from './modules/roles/roles.module.js';
+import { SettingsModule } from './modules/settings/settings.module.js';
+import { SetupModule } from './modules/setup/setup.module.js';
+import { SystemModule } from './modules/system.module.js';
+import { UsersModule } from './modules/users/users.module.js';
+
+/**
+ * Root module (modular monolith). Each business module is self-contained
+ * (controller + service + its own permissions) and registered here.
+ */
+@Module({})
+export class AppModule {
+  static forRoot(config: AppConfig): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [
+        ConfigModule.forRoot(config),
+        ThrottlerModule.forRoot({
+          throttlers: [{ name: 'default', ttl: 60_000, limit: config.NODE_ENV === 'test' ? 10_000 : 300 }],
+        }),
+        PrismaModule,
+        AuditModule,
+        AuthModule,
+        SetupModule,
+        UsersModule,
+        RolesModule,
+        SettingsModule,
+        BranchesModule,
+        DashboardModule,
+        SystemModule,
+      ],
+      providers: [
+        // Order matters: rate limit → authenticate (+ CSRF) → authorise.
+        { provide: APP_GUARD, useClass: ThrottlerGuard },
+        { provide: APP_GUARD, useClass: AuthGuard },
+        { provide: APP_GUARD, useClass: PermissionsGuard },
+      ],
+    };
+  }
+}

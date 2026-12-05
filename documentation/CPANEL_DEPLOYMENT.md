@@ -1,0 +1,132 @@
+# cPanel deployment (shared hosting)
+
+The platform runs on cPanel hosting that provides **Setup Node.js App** (Phusion Passenger, often with
+CloudLinux Node.js Selector) and MySQL. Shared hosts usually do not have the memory to build Next.js, so
+you **build a release package on another machine** and upload it.
+
+## Requirements
+
+- cPanel with *Setup Node.js App* and **Node.js 22.12 or newer**. Older versions will not run the API.
+- MySQL 8 / MariaDB 10.6+ database.
+- An SSL certificate for the domain (AutoSSL or Let's Encrypt). HTTPS is mandatory because `COOKIE_SECURE=true`.
+- Terminal or SSH access is strongly recommended (for migrations and the setup token). Without it, see *No terminal access* below.
+- A build machine running **Linux x86_64** with Node.js 22.12+ and pnpm, such as a PC with WSL2, a CI runner or a VPS. Prisma's migration engine is platform-specific.
+
+## 1. Plan the layout
+
+| Item | Example |
+|---|---|
+| Domain | `clinic.example.dz` |
+| Install folder (outside `public_html`) | `/home/cpuser/dentclinic` |
+| Web app | Application URL `clinic.example.dz/`. Application root `dentclinic/cpanel/web` |
+| API app | Application URL `clinic.example.dz/api`. Application root `dentclinic/cpanel/api` |
+
+Both applications run on the same domain, so the browser stays on one origin. Apache/Passenger sends
+`/api/...` to the API application and everything else to the web application.
+
+## 2. Build the release (on the build machine)
+
+```bash
+git clone <repository> dentclinic-ai-dz && cd dentclinic-ai-dz
+infrastructure/scripts/build-release.sh
+```
+
+The script produces `release/dentclinic-<version>.tar.gz` (about 200 MB), containing `api/`, `web/`, `cpanel/`,
+`migrator/`, `migrate.sh`, `.env.example` and `infrastructure/`. It needs no pnpm and no build step on the server.
+
+## 3. Create the database
+
+Under *MySQL® Databases*, create the database (cPanel adds the prefix, e.g. `cpuser_dentclinic`) and a user
+with a long random password, then add the user to the database with **All Privileges**.
+
+## 4. Upload and extract
+
+Upload the `.tar.gz` to `/home/cpuser/` with *File Manager* and use **Extract**, or run
+`tar -xzf dentclinic-<version>.tar.gz` in the terminal. Rename the folder to `dentclinic`.
+
+> **Upload the archive, not the unpacked folder.** The web server relies on symbolic links that FTP
+> uploads and zip files do not preserve.
+
+## 5. Configure `.env`
+
+Copy `dentclinic/.env.example` to `dentclinic/.env` and set:
+
+```ini
+NODE_ENV=production
+DATABASE_URL="mysql://cpuser_dentclinic:PASSWORD@localhost:3306/cpuser_dentclinic"
+DATABASE_POOL_SIZE=5
+APP_URL=https://clinic.example.dz
+APP_ENCRYPTION_KEY=<32 random bytes, base64>
+COOKIE_SECURE=true
+STORAGE_DIR=/home/cpuser/dentclinic/storage
+TRUST_PROXY=1
+SWAGGER_ENABLED=false
+```
+
+Set the file permissions to `600`. Variables can also be entered in each application's *Environment variables*
+section, and those take precedence over `.env`.
+
+## 6. Run migrations
+
+```bash
+cd ~/dentclinic && ./migrate.sh          # then ./migrate.sh status → "Database schema is up to date!"
+```
+
+Use the Node.js binary of the version selected in cPanel. The *Setup Node.js App* page shows the command
+to enter its environment (`source /home/cpuser/nodevenv/.../activate`).
+
+## 7. Create the two Node.js applications
+
+In *Setup Node.js App → Create Application*:
+
+| Field | API | Web |
+|---|---|---|
+| Node.js version | 22.x (≥ 22.12) | same |
+| Application mode | Production | Production |
+| Application root | `dentclinic/cpanel/api` | `dentclinic/cpanel/web` |
+| Application URL | `clinic.example.dz` / `api` | `clinic.example.dz` / *(empty)* |
+| Application startup file | `app.cjs` | `app.cjs` |
+
+Do **not** click *Run NPM Install*: dependencies are already included. The startup files sit in their own
+folders because CloudLinux refuses application roots that contain `node_modules`.
+
+Start (or restart) both applications.
+
+## 8. Verify routing
+
+```bash
+curl https://clinic.example.dz/api/v1/health     # {"status":"ok","database":"up",...}
+```
+
+If this returns a 404 from the API (`"code":"errors.notFound"`), your host strips the `/api` prefix
+before passing requests to the application. In that case, use the alternative layout:
+
+- Create the API application on a subdomain instead (e.g. `api-internal.clinic.example.dz`, Application URL root).
+- Rebuild the release with `API_INTERNAL_URL=https://api-internal.clinic.example.dz infrastructure/scripts/build-release.sh`. The web application then proxies `/api/*` to it, so the browser still uses a single origin.
+- Raise `TRUST_PROXY` (typically to `3`) so the API sees the real client IP. Check the IP column in *Journal d'audit* after logging in.
+
+## 9. First-run setup
+
+The API writes the one-time token to `~/dentclinic/storage/setup-token.txt`, and it also appears in the
+application log (`stderr.log` in the application root, or *Passenger log*). Open
+`https://clinic.example.dz/setup`, enter the token, and complete the wizard. Alternatively, in the
+terminal: `cd ~/dentclinic/api && node dist/cli/setup-admin.js`.
+
+Delete `setup-token.txt` afterwards.
+
+## No terminal access
+
+- **Migrations:** under *Remote MySQL®*, allow the build machine's IP, then run `pnpm db:migrate` from the build machine with `DATABASE_URL` pointing to the cPanel host. Remove the remote access afterwards.
+- **Setup token:** set a long random `SETUP_TOKEN` in the API application's environment variables, restart it, complete `/setup`, then remove the variable.
+
+## Upgrading
+
+1. Back up the database (*Backup* in cPanel, or `infrastructure/backup/backup.sh`) and the `.env` file.
+2. Build the new release, then upload and extract it next to the current one.
+3. Copy `.env` and `storage/` into the new folder and run `./migrate.sh`.
+4. Swap the folders (rename), then restart both applications.
+
+## Backups
+
+Schedule `infrastructure/backup/backup.sh /home/cpuser/dentclinic/.env` in *Cron Jobs* and copy the archives
+off the server regularly. See [BACKUP_RESTORE.md](BACKUP_RESTORE.md).

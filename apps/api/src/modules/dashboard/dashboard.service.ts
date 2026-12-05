@@ -1,0 +1,108 @@
+import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@dentclinic/database';
+import { DEFAULT_TIMEZONE, ERROR_CODES, type DashboardModuleStatus, type DashboardSummary, type dashboardQuerySchema } from '@dentclinic/shared';
+import type { z } from 'zod';
+import { Errors } from '../../common/errors.js';
+import type { AuthContext } from '../../common/request-context.js';
+import { eachIsoDate, endOfLocalDayExclusive, localIsoDate, startOfLocalDay } from '../../common/utils/timezone.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { AuditAction } from '../audit/audit.service.js';
+import { SessionService } from '../auth/session.service.js';
+import { BranchesService } from '../branches/branches.service.js';
+
+type Query = z.output<typeof dashboardQuerySchema>;
+const MAX_RANGE_DAYS = 366;
+
+/**
+ * Modules that will contribute dashboard figures. They are reported as unavailable
+ * until they are implemented, so the dashboard never displays invented numbers.
+ */
+const MODULES: DashboardModuleStatus[] = [
+  { module: 'patients', available: false, phase: 2 },
+  { module: 'appointments', available: false, phase: 2 },
+  { module: 'whatsapp', available: false, phase: 3 },
+  { module: 'aiReceptionist', available: false, phase: 4 },
+  { module: 'telephony', available: false, phase: 5 },
+  { module: 'marketing', available: false, phase: 5 },
+  { module: 'finance', available: false, phase: 6 },
+  { module: 'analytics', available: false, phase: 6 },
+];
+
+@Injectable()
+export class DashboardService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly sessions: SessionService,
+    private readonly branches: BranchesService,
+  ) {}
+
+  async summary(auth: AuthContext, q: Query): Promise<DashboardSummary> {
+    const days = eachIsoDate(q.from, q.to);
+    if (days.length > MAX_RANGE_DAYS) throw Errors.badRequest(ERROR_CODES.validation, 'Date range too large');
+    const tz = DEFAULT_TIMEZONE;
+    const from = startOfLocalDay(q.from, tz);
+    const to = endOfLocalDayExclusive(q.to, tz);
+
+    const branchScope = this.branches.scope(auth);
+    if (q.branchId) {
+      const ok = await this.prisma.branch.count({ where: { AND: [{ id: q.branchId, deletedAt: null }, branchScope] } });
+      if (!ok) throw Errors.forbidden('Branch outside your scope');
+    }
+    const userBranchFilter: Prisma.UserWhereInput = q.branchId
+      ? { OR: [{ allBranches: true }, { branches: { some: { branchId: q.branchId } } }] }
+      : {};
+
+    const loginWhere = (action: string): Prisma.AuditLogWhereInput => ({ action, createdAt: { gte: from, lt: to } });
+
+    const [activeUsers, inactiveUsers, branches, logins, failedLogins, loginRows, settings, activeSessions] = await Promise.all([
+      this.prisma.user.count({ where: { deletedAt: null, isActive: true, ...userBranchFilter } }),
+      this.prisma.user.count({ where: { deletedAt: null, isActive: false, ...userBranchFilter } }),
+      this.prisma.branch.count({ where: { AND: [{ deletedAt: null, isActive: true }, branchScope] } }),
+      this.prisma.auditLog.count({ where: loginWhere(AuditAction.loginSuccess) }),
+      this.prisma.auditLog.count({ where: loginWhere(AuditAction.loginFailed) }),
+      this.prisma.auditLog.findMany({
+        where: { action: { in: [AuditAction.loginSuccess, AuditAction.loginFailed] }, createdAt: { gte: from, lt: to } },
+        select: { action: true, createdAt: true },
+        take: 50_000,
+      }),
+      this.prisma.clinicSettings.findUnique({ where: { id: 1 } }),
+      this.sessions.countActive(),
+    ]);
+
+    const perDay = new Map(days.map((d) => [d, { date: d, success: 0, failed: 0 }]));
+    for (const row of loginRows) {
+      const bucket = perDay.get(localIsoDate(row.createdAt, tz));
+      if (!bucket) continue;
+      if (row.action === AuditAction.loginSuccess) bucket.success++;
+      else bucket.failed++;
+    }
+
+    let recentActivity: DashboardSummary['recentActivity'] = null;
+    if (auth.isSuperAdmin || auth.permissions.has('audit.view')) {
+      const rows = await this.prisma.auditLog.findMany({
+        orderBy: { createdAt: 'desc' },
+        take: 8,
+        include: { actor: { select: { firstName: true, lastName: true } } },
+      });
+      recentActivity = rows.map((r) => ({
+        id: r.id,
+        action: r.action,
+        actorName: r.actor ? `${r.actor.firstName} ${r.actor.lastName}` : null,
+        createdAt: r.createdAt.toISOString(),
+      }));
+    }
+
+    return {
+      range: { from: q.from, to: q.to, branchId: q.branchId ?? null },
+      system: { activeUsers, inactiveUsers, branches, activeSessions, logins, failedLogins },
+      loginActivity: [...perDay.values()],
+      recentActivity,
+      setupChecklist: [
+        { key: 'clinicProfile', done: Boolean(settings?.phone && settings.address && settings.wilayaCode) },
+        { key: 'taxIdentifiers', done: Boolean(settings?.nif && settings.rc) },
+        { key: 'teamMembers', done: activeUsers + inactiveUsers > 1 },
+      ],
+      modules: MODULES,
+    };
+  }
+}

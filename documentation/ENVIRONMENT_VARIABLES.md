@@ -1,0 +1,51 @@
+# Environment variables
+
+All variables live in one `.env` file at the repository root (copy `.env.example`). The API
+validates them at start-up and refuses to start, listing every problem, if any are invalid. On cPanel,
+enter them in each Node.js application's *Environment variables* section instead.
+
+**Never commit `.env`.** It contains the database password and the encryption key.
+
+## API
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `NODE_ENV` | | `development` | `production` on servers. This enables the strict checks below. |
+| `DATABASE_URL` | yes | — | `mysql://user:password@host:3306/database`. URL-encode special characters in the password (`@` → `%40`). |
+| `DATABASE_POOL_SIZE` | | `10` | Connection pool size (1–100). Use 3–5 on shared hosting. |
+| `API_PORT` | | `4000` | Listening port. `PORT` takes precedence when it is set (Passenger and similar platforms). |
+| `API_HOST` | | `127.0.0.1` | Listening address. Keep it on loopback behind a reverse proxy. |
+| `APP_URL` | | `http://localhost:3000` | Public URL of the web app, e.g. `https://clinic.example.dz`. State-changing requests with a different `Origin`/`Referer` are rejected. |
+| `APP_ENCRYPTION_KEY` | production | — | 32 random bytes in base64, used for application-level encryption of secrets (AES-256-GCM). Generate it with `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. **Back it up**: losing it makes encrypted values unreadable. |
+| `COOKIE_SECURE` | production (`true`) | `false` | Adds the `Secure` flag to cookies. Must be `true` in production, which therefore requires HTTPS. |
+| `SESSION_MAX_HOURS` | | `12` | Absolute session lifetime (1–168). The idle timeout is set in clinic settings. |
+| `SETUP_TOKEN` | | — | Optional fixed first-run token (≥ 24 characters). If empty, a random token is generated, logged and written to `STORAGE_DIR/setup-token.txt`. Remove it after setup. |
+| `STORAGE_DIR` | | `./storage` | Directory for installation files (setup token now; documents later). It must be writable and outside the public web root. |
+| `TRUST_PROXY` | | `1` | Number of reverse proxies in front of the API, used to read the client IP from `X-Forwarded-For`. Set `0` when the API is exposed directly. |
+| `SWAGGER_ENABLED` | | `false` | Serves the OpenAPI UI at `/api/docs`. Enable it in development only. |
+| `LOG_LEVEL` | | `info` | `error`, `warn`, `info` or `debug`. |
+
+## Web
+
+| Variable | Default | Description |
+|---|---|---|
+| `API_INTERNAL_URL` | `http://127.0.0.1:4000` | URL the Next.js server uses to proxy `/api/*` to the API. **Read at build time** (Next.js rewrites), so rebuild after changing it. |
+| `PORT` / `HOSTNAME` | `3000` / `0.0.0.0` | Listening port and address of the standalone server (`server.js`). |
+| `WEB_PORT` | `3000` | Port used by `pnpm dev`. |
+
+## Development and tests only
+
+| Variable | Description |
+|---|---|
+| `SHADOW_DATABASE_URL` | Shadow database for `pnpm db:migrate:dev` (creating new migrations). |
+| `TEST_DATABASE_URL` | Database for `pnpm test:e2e`. Its name **must end in `_test`** because the suite deletes all rows. Defaults to `DATABASE_URL` with `_test` appended. |
+
+## CLI (`pnpm setup:admin`, non-interactive)
+
+`SETUP_CLINIC_NAME`, `SETUP_ADMIN_EMAIL`, `SETUP_ADMIN_FIRST_NAME`, `SETUP_ADMIN_LAST_NAME`,
+`SETUP_ADMIN_PASSWORD`. Without them the command prompts for each value. Do not leave them in `.env`.
+
+## Backups (`infrastructure/backup/backup.sh`)
+
+`BACKUP_DIR` (default `./backups`), `BACKUP_RETENTION_DAYS` (default `30`), `BACKUP_GPG_RECIPIENT`
+(optional; encrypts archives with this GPG public key).

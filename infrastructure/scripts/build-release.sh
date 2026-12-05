@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Builds a self-contained release package that runs without pnpm or build tools on the server
+# (shared cPanel hosting or a VPS). Run on Linux x86_64 with Node.js >= 22.12 and pnpm.
+#
+#   infrastructure/scripts/build-release.sh
+#   → release/dentclinic-<version>/  and  release/dentclinic-<version>.tar.gz
+#
+# Layout:
+#   api/        NestJS API: dist + flat production node_modules
+#   web/        Next.js standalone server (apps/web/server.js) + static assets
+#   cpanel/     Passenger startup files (cpanel/api/app.cjs, cpanel/web/app.cjs)
+#   migrator/   Prisma CLI + migrations (used by migrate.sh; can be deleted after migrating)
+#   infrastructure/  backup, restore, Nginx and systemd files
+#   migrate.sh  .env.example
+#
+# NOTE: API_INTERNAL_URL is baked into the web build. Export it before running this script if
+# the API will not listen on http://127.0.0.1:4000 (e.g. on cPanel, where Passenger assigns ports).
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+REPO="$(pwd)"
+VERSION="$(node -p "require('./package.json').version")"
+OUT="$REPO/release/dentclinic-$VERSION"
+
+pnpm install --frozen-lockfile
+pnpm build
+
+rm -rf "$OUT" && mkdir -p "$OUT"
+
+echo "→ api"
+pnpm --filter @dentclinic/api deploy --prod --legacy --config.node-linker=hoisted "$OUT/api"
+rm -rf "$OUT/api/src" "$OUT/api/test" "$OUT/api"/tsconfig*.json "$OUT/api"/vitest.config*.ts "$OUT/api/nest-cli.json"
+
+echo "→ web"
+# -a keeps the relative pnpm symlinks Next.js traced: upload the .tar.gz and extract it on the
+# server (cPanel File Manager → Extract, or tar -xzf); do not upload the unpacked folder over FTP.
+cp -a apps/web/.next/standalone "$OUT/web"
+mkdir -p "$OUT/web/apps/web/.next"
+cp -r apps/web/.next/static "$OUT/web/apps/web/.next/static"
+cp -r apps/web/public "$OUT/web/apps/web/public"
+
+echo "→ migrator"
+pnpm --filter @dentclinic/database deploy --legacy --config.node-linker=hoisted "$OUT/migrator"
+rm -rf "$OUT/migrator/src" "$OUT/migrator"/tsconfig*.json
+
+mkdir -p "$OUT/cpanel/api" "$OUT/cpanel/web" "$OUT/infrastructure"
+cp infrastructure/cpanel/api-app.cjs "$OUT/cpanel/api/app.cjs"
+cp infrastructure/cpanel/web-app.cjs "$OUT/cpanel/web/app.cjs"
+cp -r infrastructure/backup infrastructure/vps "$OUT/infrastructure/"
+cp infrastructure/scripts/migrate.sh "$OUT/migrate.sh"
+cp .env.example "$OUT/.env.example"
+cp README.md CHANGELOG.md "$OUT/"
+
+tar -C "$REPO/release" -czf "$REPO/release/dentclinic-$VERSION.tar.gz" "dentclinic-$VERSION"
+echo "Release ready: release/dentclinic-$VERSION.tar.gz"

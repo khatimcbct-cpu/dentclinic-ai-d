@@ -1,0 +1,84 @@
+# DentClinic AI DZ
+
+Dental clinic management and AI automation platform for Algerian clinics. **Original design, code and branding.**
+
+Each clinic runs **its own installation** (web front-end + API + MySQL database) on shared cPanel
+hosting or a VPS. Patient data stays in the clinic's database. A future central licence server
+(Phase 7) will never receive patient data.
+
+> **Status: Phase 1 (foundation) complete.** Authentication, users, roles and permissions, clinic
+> settings, branches, audit log, first-run setup and dashboard. Patients, appointments, billing and
+> AI features come in later phases (see `CHANGELOG.md`).
+
+## Features (Phase 1)
+
+- Secure first-run setup (one-time token, or the `pnpm setup:admin` CLI) that creates the clinic and the first Super Administrator
+- Login and logout with server-side sessions in HttpOnly cookies, CSRF protection, account lockout, idle and absolute timeouts
+- Forced password change, user profile, and an active sessions list with revocation
+- Users: create, edit, deactivate/reactivate, reset password, branch scoping
+- Seven system roles plus custom roles, a configurable permission matrix and anti-escalation rules
+- Clinic settings: identity, NIF/NIS/RC/AI, wilaya, working hours, default language, session timeout
+- Branches (sites) with soft delete
+- Audit log of security and administrative actions
+- Dashboard built only from real data: users, branches, active sessions and login activity over a selectable period
+- French (default), Arabic (full RTL) and English; light and dark themes; responsive layout
+
+## Stack
+
+| Layer | Technology |
+|---|---|
+| Web | Next.js 16 (App Router, standalone output), React 19, TypeScript, Tailwind CSS 4, shadcn-style UI (Radix), Lucide, React Hook Form, Zod, TanStack Query, Recharts |
+| API | NestJS 12 (REST, ESM), Swagger/OpenAPI, Zod validation shared with the web |
+| Data | MySQL 8 (utf8mb4), Prisma 7 with the MariaDB driver adapter (no native engine binary) |
+| Monorepo | pnpm workspaces |
+
+## Quick start (development)
+
+```bash
+pnpm install
+cp .env.example .env          # set DATABASE_URL and APP_ENCRYPTION_KEY
+pnpm db:migrate               # apply migrations
+pnpm build:packages
+pnpm dev                      # API on :4000, web on :3000
+```
+
+Open http://localhost:3000/setup and enter the setup token, which is printed in the API log and stored in `storage/setup-token.txt`.
+
+## Repository layout
+
+```
+apps/api              NestJS API (modules: auth, setup, users, roles, settings, branches, audit, dashboard, reference, health)
+apps/web              Next.js front-end
+apps/license-server   Placeholder (Phase 7)
+packages/database     Prisma schema, migrations, client, reference-data sync
+packages/shared       Zod schemas, permissions, constants, Algerian phone and wilaya helpers (shared by API and web)
+packages/translations FR / AR / EN messages (type-checked for parity)
+packages/ui           UI components
+infrastructure        Nginx, systemd, cPanel startup files, backup/restore and build scripts
+documentation         Architecture, installation, deployment, security and operations guides
+```
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `pnpm dev` | Run the API and web in watch mode |
+| `pnpm build` | Build every package |
+| `pnpm typecheck` / `pnpm lint` | TypeScript and ESLint |
+| `pnpm test` | Unit tests (shared, translations, API, web) |
+| `pnpm test:e2e` | API end-to-end tests against a real MySQL `*_test` database |
+| `pnpm db:migrate` / `pnpm db:status` | Apply migrations / show migration status |
+| `pnpm setup:admin` | Create the clinic and first administrator from the shell |
+
+## Documentation
+
+- [Architecture](documentation/ARCHITECTURE.md)
+- [Database](documentation/DATABASE.md)
+- [Installation](documentation/INSTALLATION.md)
+- [cPanel deployment](documentation/CPANEL_DEPLOYMENT.md)
+- [VPS deployment](documentation/VPS_DEPLOYMENT.md)
+- [API](documentation/API_DOCUMENTATION.md)
+- [Security](documentation/SECURITY.md)
+- [Backup and restore](documentation/BACKUP_RESTORE.md)
+- [Environment variables](documentation/ENVIRONMENT_VARIABLES.md)
+- [Changelog](CHANGELOG.md)

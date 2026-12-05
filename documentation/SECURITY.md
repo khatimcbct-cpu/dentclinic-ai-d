@@ -1,0 +1,89 @@
+# Security
+
+DentClinic AI DZ will process health data, which is a sensitive category under Algerian **Law 18-07** on the
+protection of personal data (as amended by **Law 25-11**), supervised by the **ANPDP**. Phase 1 builds
+the technical foundation. Each clinic remains the data controller and must carry out its own legal
+formalities (declaration or authorisation with the ANPDP, patient information, a processing register,
+hosting choices).
+
+> This document describes technical measures. It is not legal advice; confirm obligations with a qualified adviser.
+
+## Data residency and minimisation
+
+- **One installation per clinic.** Data stays in the clinic's own database and storage, and nothing is sent to the software provider.
+- The future licence server (Phase 7) will only receive the installation ID, licence key, software version and technical status, **never** patient data.
+- Future AI features (Phase 6) will be disabled by default. They will require explicit configuration by the clinic, and will minimise and pseudonymise data before any call to an external provider.
+- No analytics, trackers or third-party scripts in the front-end. The CSP restricts everything to `'self'`.
+
+## Authentication
+
+| Measure | Implementation |
+|---|---|
+| Password hashing | **Argon2id** (`m=19456 KiB, t=2, p=1`, OWASP baseline) via `@node-rs/argon2`. Hashes are never returned by the API. |
+| Password policy | ≥ 10 characters with at least one letter and one digit, max 128. A forced change applies to temporary passwords (new users and resets). |
+| Sessions | 256-bit random token in an **HttpOnly, SameSite=Lax** cookie (`Secure` in production). Only its **SHA-256** is stored, so a database leak does not reveal usable sessions. |
+| Timeouts | Idle timeout (clinic setting, default 60 min) and absolute lifetime (`SESSION_MAX_HOURS`, default 12 h). |
+| Revocation | Logout, password change (other sessions), password reset, deactivation, and per-session revocation from the profile. |
+| Brute force | Lockout for 15 minutes after 5 consecutive failures. Rate limits: 10 logins/min/IP, 300 requests/min/IP, plus Nginx `limit_req` on a VPS. |
+| Enumeration | Unknown e-mails get the same error, and a dummy Argon2 verification equalises the timing. |
+| CSRF | Double-submit token (`dc_csrf` cookie + `X-CSRF-Token` header), bound to the session hash, plus an `Origin`/`Referer` check against `APP_URL` on every state-changing request. |
+| First administrator | No default account. A one-time setup token (hash stored, file mode 600) or shell access (`pnpm setup:admin`) is required. Setup is transactional and can only happen once (a database CHECK constraint enforces this). |
+
+## Authorisation
+
+- Role-based permissions are checked **server-side on every request**. Roles and permissions are reloaded from the database, so changes apply immediately.
+- **Anti-escalation**:
+  - A user can only grant permissions they hold.
+  - Only a Super Administrator can assign the Super Administrator role.
+  - The last active Super Administrator cannot be removed or deactivated.
+  - Users cannot change their own roles or deactivate themselves.
+  - The Super Administrator role cannot be edited.
+- **Branch scoping**: users limited to some branches only see data for those branches.
+- The front-end hides unavailable actions, but this is only for usability. The API enforces every rule.
+
+## Audit trail
+
+Logins (successful and failed, with reason), logouts, password changes and resets, session revocations, setup, and
+every create/update/deactivate of users, roles, branches and settings are recorded with actor, IP, user agent and
+time. Audit entries are written in the same transaction as the change. Passwords and tokens are never logged.
+
+## Transport and headers
+
+- HTTPS is mandatory in production: the API refuses to start with `NODE_ENV=production` unless `COOKIE_SECURE=true`. On a VPS, Nginx adds HSTS.
+- `helmet` on the API. On the web: a strict CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, and a `Permissions-Policy` that disables camera, microphone, geolocation and payment.
+- Swagger is disabled unless `SWAGGER_ENABLED=true`, and blocked by the provided Nginx configuration.
+
+## Input handling
+
+- Every body, query and parameter is validated with Zod schemas shared between the front-end and the API. Unknown fields are stripped.
+- Prisma uses parameterised queries. No raw SQL is built from user input.
+- React escapes output, and no HTML from users is rendered.
+- Redirects after login only accept relative internal paths (no open redirect).
+
+## Secrets
+
+- `.env` (mode 600) is git-ignored and holds `DATABASE_URL` and `APP_ENCRYPTION_KEY`. No secret is exposed to the browser bundle; the web only knows `API_INTERNAL_URL`.
+- `APP_ENCRYPTION_KEY` is reserved for AES-256-GCM encryption of stored third-party credentials (SMS/AI providers in later phases). Back it up separately from database backups.
+- Backups contain health data: encrypt them (`BACKUP_GPG_RECIPIENT`) and keep them off public paths.
+
+## Operator checklist
+
+- [ ] HTTPS certificate valid; `COOKIE_SECURE=true`; `NODE_ENV=production`
+- [ ] Strong unique database password; MySQL not exposed to the internet
+- [ ] `setup-token.txt` deleted and `SETUP_TOKEN` removed after setup
+- [ ] `SWAGGER_ENABLED=false`
+- [ ] Daily encrypted backups copied off-site; a restore test performed
+- [ ] Staff accounts personal (no shared logins); least-privilege roles; leavers deactivated promptly
+- [ ] OS and Node.js security updates applied
+- [ ] ANPDP formalities completed by the clinic
+
+## Known limitations (Phase 1)
+
+- A locked account returns a distinct `errors.accountLocked` message, which reveals that the e-mail exists while the lock lasts (15 minutes). This trade-off favours clarity for staff.
+- There is no two-factor authentication yet (planned).
+- There is no self-service password reset by e-mail: administrators reset passwords and the user changes it at the next login.
+- The audit log is append-only by application design but not cryptographically chained.
+
+## Reporting a vulnerability
+
+Report security issues privately to the maintainer of your installation or the software provider. Do not open public issues.
