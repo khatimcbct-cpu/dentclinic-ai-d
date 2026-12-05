@@ -17,3 +17,4 @@ packages/database/generated/
 !.vscode/extensions.json
 backups/
 release/
+screenshots/

@@ -54,10 +54,19 @@ export function LoginActivityChart({ data }: { data: Point[] }) {
             />
             <Legend
               verticalAlign="top"
-              align={rtl ? 'right' : 'left'}
               height={28}
-              iconType="square"
-              formatter={(name: string) => <span className="text-xs text-foreground">{labels[name as keyof typeof labels]}</span>}
+              content={() => (
+                // Custom legend: flex + gap follows the document direction (Recharts' default
+                // legend hard-codes a right margin after the icon, which collides in RTL).
+                <ul className="flex flex-wrap items-center gap-4 pb-2 text-xs text-foreground">
+                  {(['success', 'failed'] as const).map((key, i) => (
+                    <li key={key} className="flex items-center gap-1.5">
+                      <span aria-hidden className="size-2.5 rounded-[2px]" style={{ background: `var(--chart-${i + 1})` }} />
+                      {labels[key]}
+                    </li>
+                  ))}
+                </ul>
+              )}
             />
             <Bar dataKey="success" fill="var(--chart-1)" radius={[4, 4, 0, 0]} maxBarSize={24} />
             <Bar dataKey="failed" fill="var(--chart-2)" radius={[4, 4, 0, 0]} maxBarSize={24} />
