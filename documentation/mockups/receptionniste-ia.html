@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Réceptionniste IA — maquette</title>
+<!--
+  DESIGN MOCKUP of the planned "Réceptionniste IA" module. Not application code:
+  static example data, no backend, no AI provider. Open with ?lang=ar for Arabic (RTL).
+-->
+<style>
+  :root{--bg:#fff;--fg:#0b1b33;--muted:#f3f5f9;--mfg:#5a6a80;--primary:#14335f;--secondary:#eef2f8;--accent:#c9a24a;--accent-strong:#7d5f17;
+    --success:#1d7d46;--warning:#9a5b00;--destructive:#c0352b;--border:#e2e7ef;--sidebar:#0f2747;--sfg:#c9d5e6;--smuted:#8ea2bf;--sactive:#1a3a69;--chart-1:#2f62b0;
+    --font:'Inter Variable','IBM Plex Sans Arabic',ui-sans-serif,system-ui,sans-serif}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--font);color:var(--fg);background:var(--bg);font-size:14px;display:flex;min-height:100vh}
+  svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  aside{width:272px;background:var(--sidebar);color:var(--sfg);padding:16px 12px;flex:none}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;color:#fff;font-size:16px;padding:0 8px 20px}
+  .brand .logo{width:32px;height:32px;border-radius:8px;background:var(--sactive);display:grid;place-items:center;color:var(--accent)}
+  .brand b{color:var(--accent)}
+  .sec{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--smuted);padding:14px 10px 6px}
+  [dir=rtl] .sec{letter-spacing:0}
+  .nav{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:8px;color:var(--sfg)}
+  .nav.dim{color:var(--smuted)}
+  .nav.active{background:var(--sactive);color:#fff;box-shadow:inset 3px 0 0 var(--accent)}
+  [dir=rtl] .nav.active{box-shadow:inset -3px 0 0 var(--accent)}
+  .nav{white-space:nowrap}
+  .nav .ph{margin-inline-start:auto;white-space:nowrap;font-size:10px;border:1px solid #2b4670;border-radius:4px;padding:1px 6px}
+  main{flex:1;min-width:0;display:flex;flex-direction:column}
+  header.top{height:60px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:flex-end;gap:20px;padding:0 28px}
+  .avatar{width:32px;height:32px;border-radius:50%;background:var(--primary);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:600}
+  .content{padding:24px 28px 32px;display:flex;flex-direction:column;gap:18px}
+  .banner{border:1px dashed var(--accent);background:#fbf6ea;color:var(--accent-strong);border-radius:10px;padding:10px 14px;display:flex;gap:10px;align-items:center;font-size:13px}
+  .ph-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+  h1{font-size:26px;font-weight:700}
+  .sub{color:var(--mfg);margin-top:4px;max-width:720px;line-height:1.5}
+  .actions{display:flex;gap:10px;align-items:center}
+  .status{display:flex;align-items:center;gap:10px;border:1px solid var(--border);border-radius:999px;padding:6px 8px 6px 14px}
+  [dir=rtl] .status{padding:6px 14px 6px 8px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--success);box-shadow:0 0 0 3px #d9efe2}
+  .toggle{width:36px;height:20px;border-radius:999px;background:var(--success);position:relative}
+  .toggle::after{content:"";position:absolute;top:2px;inset-inline-end:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+  .btn{display:inline-flex;align-items:center;gap:8px;border-radius:8px;padding:8px 14px;font-weight:500;border:1px solid var(--border);background:#fff;color:var(--fg);font:inherit;font-weight:500}
+  .btn.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+  .btn.sm{padding:6px 10px;font-size:13px}
+  .card{border:1px solid var(--border);border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(11,27,51,.04)}
+  .card .hd{padding:16px 18px 0}
+  .card h2{font-size:16px;font-weight:600}
+  .card .desc{color:var(--mfg);font-size:13px;margin-top:3px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .kpi{padding:16px 18px;display:flex;justify-content:space-between}
+  .kpi .l{color:var(--mfg)} .kpi .v{font-size:28px;font-weight:700;margin-top:6px} .kpi .s{color:var(--mfg);font-size:12px;margin-top:6px}
+  .kpi .ic{width:38px;height:38px;border-radius:9px;background:var(--secondary);color:var(--primary);display:grid;place-items:center}
+  .grid2{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:16px;align-items:start}
+  table{width:100%;border-collapse:collapse;margin-top:12px}
+  th{font-size:12px;font-weight:500;color:var(--mfg);text-align:start;padding:8px 10px;border-bottom:1px solid var(--border)}
+  td{padding:10px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+  tr:last-child td{border-bottom:0}
+  th:first-child,td:first-child{padding-inline-start:18px} th:last-child,td:last-child{padding-inline-end:18px}
+  tr.sel td{background:#f5f8fd} tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--primary)} [dir=rtl] tr.sel td:first-child{box-shadow:inset -3px 0 0 var(--primary)}
+  .ltr{direction:ltr;unicode-bidi:isolate}
+  .muted{color:var(--mfg)}
+  .chan{display:inline-flex;align-items:center;gap:6px;color:var(--mfg)}
+  .badge{display:inline-flex;align-items:center;gap:5px;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:500;border:1px solid transparent}
+  .b-out{border-color:var(--border);color:var(--fg)}
+  .b-ok{background:#e4f3ea;color:var(--success)} .b-warn{background:#fbf0dd;color:var(--warning)} .b-crit{background:#fbe5e3;color:var(--destructive)} .b-neu{background:var(--secondary);color:var(--primary)}
+  .conv .meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 18px 0;color:var(--mfg);font-size:13px}
+  .chat{padding:14px 18px;display:flex;flex-direction:column;gap:10px}
+  .msg{max-width:86%;padding:9px 12px;border-radius:12px;line-height:1.55;font-size:13.5px}
+  .msg small{display:block;font-size:11px;color:var(--mfg);margin-bottom:2px}
+  .msg.p{background:var(--muted);align-self:flex-start;border-start-start-radius:4px}
+  .msg.ai{background:#e9effa;align-self:flex-end;border-start-end-radius:4px}
+  .msg .t{direction:rtl;text-align:right;font-family:'IBM Plex Sans Arabic',var(--font)}
+  .proposal{margin:0 18px 18px;border:1px solid var(--border);border-radius:10px;padding:12px 14px;background:#fcfdff}
+  .proposal .k{font-size:12px;color:var(--mfg)} .proposal .v{font-weight:600;margin:4px 0 10px}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .bars{padding:14px 18px 18px;display:flex;flex-direction:column;gap:11px}
+  .bar{display:grid;grid-template-columns:120px 1fr 28px;align-items:center;gap:10px;font-size:13px}
+  .track{height:10px;background:var(--muted);border-radius:4px;overflow:hidden}
+  .fill{height:100%;background:var(--chart-1);border-start-end-radius:4px;border-end-end-radius:4px}
+  .bar .n{text-align:end;font-variant-numeric:tabular-nums}
+  dl{padding:12px 18px 18px;display:flex;flex-direction:column;gap:11px}
+  dl div{display:flex;justify-content:space-between;gap:12px;align-items:center}
+  dt{color:var(--mfg)} dd{font-weight:500;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  ul.priv{list-style:none;padding:12px 18px 18px;display:flex;flex-direction:column;gap:11px}
+  ul.priv li{display:flex;gap:10px;align-items:flex-start;line-height:1.45}
+  ul.priv svg{color:var(--success);margin-top:1px}
+  .sample{font-size:11px;color:var(--mfg);margin-inline-start:6px;font-weight:400}
+</style>
+</head>
+<body>
+<svg style="display:none">
+  <symbol id="tooth" viewBox="0 0 24 24"><path d="M7 3c-2.5 0-4 2-4 4.5 0 3 1.5 4.5 2 7.5.5 3 1 6 2.5 6s1.8-3 2.5-5.5c.3-1 .7-1.5 2-1.5s1.7.5 2 1.5c.7 2.5 1 5.5 2.5 5.5s2-3 2.5-6c.5-3 2-4.5 2-7.5C21 5 19.5 3 17 3c-2 0-3 1-5 1S9 3 7 3z"/></symbol>
+  <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+  <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="bot" viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></symbol>
+  <symbol id="phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+  <symbol id="msg" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="fwd" viewBox="0 0 24 24"><path d="M15 17l5-5-5-5M4 18v-2a4 4 0 0 1 4-4h12"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+  <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></symbol>
+  <symbol id="lang" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></symbol>
+  <symbol id="cog" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 14H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1A2 2 0 1 1 7 4.2l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 10h.1a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 1z"/></symbol>
+</svg>
+<div id="app" style="display:contents"></div>
+<script>
+const T = {
+ fr:{dir:'ltr',lang:'Français',main:'Principal',dash:'Tableau de bord',admin:'Administration',users:'Utilisateurs',roles:'Rôles et permissions',settings:'Paramètres',
+  upcoming:'Modules à venir',patients:'Patients',appts:'Rendez-vous',wa:'WhatsApp',ai:'Réceptionniste IA',tel:'Téléphonie',phase:'Phase',
+  banner:'Maquette de conception du module prévu. Données d’exemple, aucune fonctionnalité active.',
+  title:'Réceptionniste IA',sub:'Répond aux appels et aux messages WhatsApp 24 h/24 en français, en arabe et en darija, prend les rendez-vous dans l’agenda et transfère à l’accueil dès que nécessaire.',
+  on:'En service',test:'Tester l’assistant',
+  k1:'Conversations aujourd’hui',k1s:'29 appels · 9 WhatsApp',k2:'Rendez-vous pris',k2s:'37 % des conversations',k3:'Transférées à l’accueil',k3s:'dont 1 urgence',k4:'Durée moyenne',k4v:'1 min 42 s',k4s:'par appel',
+  recent:'Conversations récentes',recentD:'Aujourd’hui, mises à jour en temps réel',hTime:'Heure',hCaller:'Correspondant',hChan:'Canal',hLang:'Langue',hIntent:'Motif',hRes:'Résultat',
+  call:'Appel',darija:'Darija',fr:'Français',ar:'Arabe',
+  i1:'Prise de RDV',i2:'Douleur aiguë',i3:'Horaires et tarifs',i4:'Report de RDV',i5:'Prise de RDV',i6:'Annulation',
+  r1:'RDV confirmé',r2:'Urgence · transférée',r3:'Renseigné',r4:'RDV déplacé',r5:'Transférée',r6:'RDV annulé',
+  detail:'Détail de la conversation',dur:'2 min 05 s',transcript:'Transcription',patient:'Patient',assistant:'Assistant IA',
+  prop:'Rendez-vous créé par l’assistant',propV:'Dim. 06/12/2026 · 10:30 — Dr Meziane · Consultation (douleur)',smsNote:'SMS de confirmation envoyé',
+  listen:'Écouter',open:'Ouvrir dans l’agenda',take:'Reprendre la main',
+  intents:'Motifs des conversations',intentsD:'Aujourd’hui · 38 conversations',m1:'Prise de RDV',m2:'Renseignements',m3:'Report / annulation',m4:'Urgence',m5:'Autre',
+  conf:'Configuration',confD:'Paramètres › Réceptionniste IA',c1:'Canaux',c1v:['Téléphone','WhatsApp'],c2:'Langues',c2v:['Français','العربية','Darija'],c3:'Voix',c3v:'Féminine, débit posé',
+  c4:'Hors horaires',c4v:'Prise de RDV, urgences → dentiste de garde',c5:'Transfert humain',c5v:'Sur demande ou après 2 incompréhensions',
+  priv:'Confidentialité (loi 18-07)',p1:'Message d’information au début de chaque appel, avec possibilité de parler à une personne',p2:'Aucune donnée médicale identifiable envoyée au fournisseur d’IA : noms et numéros pseudonymisés',p3:'Enregistrements et transcriptions conservés 30 jours dans la base de la clinique',p4:'Chaque action de l’assistant inscrite au journal d’audit',
+  sample:'exemple'},
+ ar:{dir:'rtl',lang:'العربية',main:'الرئيسية',dash:'لوحة القيادة',admin:'الإدارة',users:'المستخدمون',roles:'الأدوار والصلاحيات',settings:'الإعدادات',
+  upcoming:'وحدات قادمة',patients:'المرضى',appts:'المواعيد',wa:'واتساب',ai:'موظف الاستقبال الذكي',tel:'الهاتف',phase:'المرحلة',
+  banner:'نموذج تصميمي للوحدة المخطط لها. بيانات توضيحية، لا توجد أي وظيفة مفعّلة.',
+  title:'موظف الاستقبال الذكي',sub:'يرد على المكالمات ورسائل واتساب على مدار الساعة بالفرنسية والعربية والدارجة، ويحجز المواعيد في الأجندة، ويحوّل إلى الاستقبال عند الحاجة.',
+  on:'في الخدمة',test:'تجربة المساعد',
+  k1:'محادثات اليوم',k1s:'29 مكالمة · 9 واتساب',k2:'مواعيد محجوزة',k2s:'37٪ من المحادثات',k3:'محوّلة إلى الاستقبال',k3s:'منها حالة استعجالية واحدة',k4:'متوسط المدة',k4v:'1 د 42 ث',k4s:'لكل مكالمة',
+  recent:'المحادثات الأخيرة',recentD:'اليوم، تُحدَّث مباشرة',hTime:'الساعة',hCaller:'المتصل',hChan:'القناة',hLang:'اللغة',hIntent:'السبب',hRes:'النتيجة',
+  call:'مكالمة',darija:'الدارجة',fr:'الفرنسية',ar:'العربية',
+  i1:'حجز موعد',i2:'ألم حاد',i3:'المواقيت والأسعار',i4:'تأجيل موعد',i5:'حجز موعد',i6:'إلغاء',
+  r1:'موعد مؤكد',r2:'استعجالي · محوّل',r3:'تم الرد',r4:'موعد مؤجل',r5:'محوّلة',r6:'موعد ملغى',
+  detail:'تفاصيل المحادثة',dur:'2 د 05 ث',transcript:'النص',patient:'المريض',assistant:'المساعد الذكي',
+  prop:'موعد أنشأه المساعد',propV:'الأحد 06/12/2026 · 10:30 — د. مزيان · فحص (ألم)',smsNote:'أُرسلت رسالة SMS للتأكيد',
+  listen:'استماع',open:'فتح في الأجندة',take:'التدخل يدويًا',
+  intents:'أسباب المحادثات',intentsD:'اليوم · 38 محادثة',m1:'حجز موعد',m2:'استفسارات',m3:'تأجيل / إلغاء',m4:'استعجالي',m5:'أخرى',
+  conf:'الإعدادات',confD:'الإعدادات › موظف الاستقبال الذكي',c1:'القنوات',c1v:['الهاتف','واتساب'],c2:'اللغات',c2v:['Français','العربية','الدارجة'],c3:'الصوت',c3v:'أنثوي، إيقاع هادئ',
+  c4:'خارج أوقات العمل',c4v:'حجز المواعيد، الحالات الاستعجالية ← طبيب المناوبة',c5:'التحويل إلى موظف',c5v:'عند الطلب أو بعد سوء فهم مرتين',
+  priv:'السرية (القانون 18-07)',p1:'رسالة إعلامية في بداية كل مكالمة مع إمكانية التحدث إلى شخص',p2:'لا تُرسل أي بيانات طبية تعريفية إلى مزوّد الذكاء الاصطناعي: الأسماء والأرقام مُستعارة',p3:'التسجيلات والنصوص محفوظة 30 يومًا في قاعدة بيانات العيادة',p4:'كل إجراء يقوم به المساعد يُسجَّل في سجل التدقيق',
+  sample:'توضيحي'}
+};
+const L = new URLSearchParams(location.search).get('lang') === 'ar' ? 'ar' : 'fr';
+const t = T[L];
+document.documentElement.lang = L; document.documentElement.dir = t.dir;
+const i = (id) => `<svg class="i"><use href="#${id}"/></svg>`;
+const rows = [
+ ['16:41','+213 5•• •• •• 12','phone',t.darija,t.i1,'b-ok',t.r1,true],
+ ['16:28','+213 6•• •• •• 47','phone',t.ar,t.i2,'b-crit',t.r2],
+ ['16:12','+213 7•• •• •• 03','msg',t.fr,t.i3,'b-neu',t.r3],
+ ['15:55','+213 5•• •• •• 88','msg',t.darija,t.i4,'b-ok',t.r4],
+ ['15:37','+213 6•• •• •• 21','phone',t.fr,t.i5,'b-warn',t.r5],
+ ['15:20','+213 7•• •• •• 64','phone',t.darija,t.i6,'b-neu',t.r6],
+];
+const bars = [[t.m1,18],[t.m2,9],[t.m3,6],[t.m4,3],[t.m5,2]];
+document.getElementById('app').innerHTML = `
+<aside>
+  <div class="brand"><span class="logo">${i('tooth')}</span><span>DentClinic <b>AI</b> DZ</span></div>
+  <div class="sec">${t.main}</div><div class="nav">${i('grid')}${t.dash}</div>
+  <div class="sec">${t.admin}</div><div class="nav">${i('users')}${t.users}</div><div class="nav">${i('shield')}${t.roles}</div><div class="nav">${i('cog')}${t.settings}</div>
+  <div class="sec">${t.upcoming}</div>
+  <div class="nav dim">${i('users')}${t.patients}<span class="ph">${t.phase} 2</span></div>
+  <div class="nav dim">${i('cal')}${t.appts}<span class="ph">${t.phase} 2</span></div>
+  <div class="nav dim">${i('msg')}${t.wa}<span class="ph">${t.phase} 3</span></div>
+  <div class="nav active">${i('bot')}${t.ai}<span class="ph">${t.phase} 4</span></div>
+  <div class="nav dim">${i('phone')}${t.tel}<span class="ph">${t.phase} 5</span></div>
+</aside>
+<main>
+  <header class="top"><span class="chan" style="color:var(--fg)">${i('lang')}${t.lang}</span>${i('sun')}<span style="display:flex;gap:10px;align-items:center"><span class="avatar">KH</span>Karim Haddad</span></header>
+  <div class="content">
+    <div class="banner">${i('info')}<span>${t.banner}</span></div>
+    <div class="ph-head">
+      <div><h1>${t.title}</h1><p class="sub">${t.sub}</p></div>
+      <div class="actions"><span class="status"><span class="dot"></span>${t.on}<span class="toggle"></span></span><button class="btn primary">${i('play')}${t.test}</button></div>
+    </div>
+    <div class="kpis">
+      ${[[t.k1,'38',t.k1s,'msg'],[t.k2,'14',t.k2s,'cal'],[t.k3,'5',t.k3s,'fwd'],[t.k4,t.k4v,t.k4s,'clock']].map(([l,v,s,ic])=>`<div class="card kpi"><div><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div><span class="ic">${i(ic)}</span></div>`).join('')}
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <div class="hd"><h2>${t.recent}<span class="sample">(${t.sample})</span></h2><p class="desc">${t.recentD}</p></div>
+        <table><thead><tr><th>${t.hTime}</th><th>${t.hCaller}</th><th>${t.hChan}</th><th>${t.hLang}</th><th>${t.hIntent}</th><th>${t.hRes}</th></tr></thead><tbody>
+        ${rows.map(r=>`<tr class="${r[7]?'sel':''}"><td class="ltr muted">${r[0]}</td><td><span class="ltr">${r[1]}</span></td><td><span class="chan" title="${r[2]==='phone'?t.call:t.wa}" aria-label="${r[2]==='phone'?t.call:t.wa}">${i(r[2])}</span></td><td><span class="badge b-out">${r[3]}</span></td><td>${r[4]}</td><td><span class="badge ${r[5]}">${r[6]}</span></td></tr>`).join('')}
+        </tbody></table>
+      </div>
+      <div class="card conv">
+        <div class="hd"><h2>${t.detail}</h2></div>
+        <div class="meta"><span class="ltr" style="color:var(--fg);font-weight:500">+213 5•• •• •• 12</span>·<span class="chan">${i('phone')}${t.call}</span>·<span class="badge b-out">${t.darija}</span>·<span>${t.dur}</span></div>
+        <div class="chat">
+          <div class="msg p"><small>${t.patient} · 16:41</small><div class="t">السلام عليكم، حبيت نْدير rendez-vous عند الطبيب، عندي وجع في ضرسي من البارح.</div></div>
+          <div class="msg ai"><small>${t.assistant}</small><div class="t">وعليكم السلام، سلامتك! عندنا موعد غدوة نهار الأحد على 10:30 مع الدكتور مزيان. يناسبك؟</div></div>
+          <div class="msg p"><small>${t.patient}</small><div class="t">إيه مليح، صحيت.</div></div>
+          <div class="msg ai"><small>${t.assistant}</small><div class="t">تم الحجز. راح توصلك رسالة SMS فيها التأكيد. إذا زاد الوجع اتصل بنا وقولي «استعجالي».</div></div>
+        </div>
+        <div class="proposal">
+          <div class="k">${t.prop}</div><div class="v">${t.propV}</div>
+          <div class="k" style="display:flex;gap:6px;align-items:center;color:var(--success);margin-bottom:10px">${i('check')}${t.smsNote}</div>
+          <div class="row"><button class="btn sm">${i('play')}${t.listen}</button><button class="btn sm">${i('cal')}${t.open}</button><button class="btn sm">${i('fwd')}${t.take}</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="grid3">
+      <div class="card"><div class="hd"><h2>${t.intents}<span class="sample">(${t.sample})</span></h2><p class="desc">${t.intentsD}</p></div>
+        <div class="bars">${bars.map(([l,n])=>`<div class="bar"><span>${l}</span><span class="track"><span class="fill" style="display:block;width:${n/18*100}%"></span></span><span class="n">${n}</span></div>`).join('')}</div></div>
+      <div class="card"><div class="hd"><h2>${t.conf}</h2><p class="desc">${t.confD}</p></div>
+        <dl>
+          <div><dt>${t.c1}</dt><dd>${t.c1v.map(v=>`<span class="badge b-neu">${v}</span>`).join('')}</dd></div>
+          <div><dt>${t.c2}</dt><dd>${t.c2v.map(v=>`<span class="badge b-neu">${v}</span>`).join('')}</dd></div>
+          <div><dt>${t.c3}</dt><dd>${t.c3v}</dd></div>
+          <div><dt>${t.c4}</dt><dd style="text-align:end">${t.c4v}</dd></div>
+          <div><dt>${t.c5}</dt><dd style="text-align:end">${t.c5v}</dd></div>
+        </dl></div>
+      <div class="card"><div class="hd"><h2>${t.priv}</h2></div>
+        <ul class="priv">${[t.p1,t.p2,t.p3,t.p4].map(p=>`<li>${i('shield')}<span>${p}</span></li>`).join('')}</ul></div>
+    </div>
+  </div>
+</main>`;
+</script>
+</body>
+</html>
