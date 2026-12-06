@@ -2,7 +2,7 @@ import { type INestApplication, type LogLevel } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { SESSION_COOKIE } from '@dentclinic/shared';
+import { APP_VERSION, SESSION_COOKIE } from '@dentclinic/shared';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
@@ -46,7 +46,7 @@ export async function createApp(config: AppConfig): Promise<INestApplication> {
       .setDescription(
         'Clinic installation API. Authentication uses an HttpOnly session cookie; state-changing requests require the X-CSRF-Token header (value of the dc_csrf cookie).',
       )
-      .setVersion('0.1.0')
+      .setVersion(APP_VERSION)
       .addCookieAuth(SESSION_COOKIE)
       .build();
     SwaggerModule.setup('api/docs', app, () => SwaggerModule.createDocument(app, doc), {

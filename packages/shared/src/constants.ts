@@ -26,3 +26,6 @@ export const SESSION_COOKIE = 'dc_session';
 export const CSRF_COOKIE = 'dc_csrf';
 export const CSRF_HEADER = 'x-csrf-token';
 export const LOCALE_COOKIE = 'dc_locale';
+
+/** Application version, reported by /health and Swagger. Kept equal to package.json by a unit test. */
+export const APP_VERSION = '0.2.0';

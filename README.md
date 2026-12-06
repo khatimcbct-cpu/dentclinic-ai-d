@@ -6,9 +6,10 @@ Each clinic runs **its own installation** (web front-end + API + MySQL database)
 hosting or a VPS. Patient data stays in the clinic's database. A future central licence server
 (Phase 7) will never receive patient data.
 
-> **Status: Phase 1 (foundation) complete.** Authentication, users, roles and permissions, clinic
-> settings, branches, audit log, first-run setup and dashboard. Patients, appointments, billing and
-> AI features come in later phases (see `CHANGELOG.md`).
+> **Status: Phase 2 (patients and scheduling) complete.** Phase 1 delivered authentication, users, roles
+> and permissions, clinic settings, branches, audit log, first-run setup and dashboard. Phase 2 adds the
+> patient CRM, practitioners, rooms, appointment types and the appointment calendar. WhatsApp, the AI
+> receptionist, telephony, marketing and finance come in later phases (see `CHANGELOG.md`).
 
 ## Features (Phase 1)
 
@@ -22,6 +23,16 @@ hosting or a VPS. Patient data stays in the clinic's database. A future central 
 - Audit log of security and administrative actions
 - Dashboard built only from real data: users, branches, active sessions and login activity over a selectable period
 - French (default), Arabic (full RTL) and English; light and dark themes; responsive layout
+
+## Features (Phase 2)
+
+- Patient CRM: sequential file numbers (`P-000001`), Latin and Arabic names, guardian for minors, CNAS/CASNOS coverage, CRM source, dated consents (privacy notice, SMS, WhatsApp), duplicate detection before creation, archive/restore, appointment history and statistics
+- Practitioners with specialty, calendar colour, branches and an optional link to a user account
+- Treatment rooms / chairs per branch; appointment types with default duration and colour
+- Appointment calendar: day view (one column per practitioner), week view (one practitioner), list view (default on phones); click a free slot to book; opening hours shaded; current-time line; RTL-aware
+- Booking with server-side conflict detection on practitioner, room and patient, safe under concurrent requests
+- Status workflow: scheduled → confirmed → arrived → in progress → completed, plus cancellation (with reason) and no-show (only once the start time has passed)
+- Dashboard: active and new patients, today's appointments, appointments per day, today's agenda
 
 ## Stack
 
@@ -47,7 +58,8 @@ Open http://localhost:3000/setup and enter the setup token, which is printed in 
 ## Repository layout
 
 ```
-apps/api              NestJS API (modules: auth, setup, users, roles, settings, branches, audit, dashboard, reference, health)
+apps/api              NestJS API (modules: auth, setup, users, roles, settings, branches, audit, dashboard, reference, health,
+                      patients, practitioners, resources (rooms, appointment types), appointments)
 apps/web              Next.js front-end
 apps/license-server   Placeholder (Phase 7)
 packages/database     Prisma schema, migrations, client, reference-data sync

@@ -23,7 +23,7 @@ import { useI18n } from '@/lib/i18n';
 import { can, useSession } from '@/lib/session';
 import { LanguageSwitcher } from './language-switcher';
 import { Logo } from './logo';
-import { ADMIN_NAV, MAIN_NAV, UPCOMING, type NavItem } from './nav';
+import { ADMIN_NAV, CLINIC_NAV, MAIN_NAV, UPCOMING, type NavItem } from './nav';
 import { ThemeToggle } from './theme-toggle';
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
@@ -32,6 +32,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { data: user } = useSession();
   const visible = (items: NavItem[]) => items.filter((i) => can(user, i.permission));
   const admin = visible(ADMIN_NAV);
+  const clinic = visible(CLINIC_NAV);
 
   const link = (item: NavItem) => {
     const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -68,6 +69,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </div>
       <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label={t('nav.main')}>
         {section(t('nav.main'), <ul className="grid gap-1">{visible(MAIN_NAV).map(link)}</ul>)}
+        {clinic.length > 0 && section(t('nav.clinic'), <ul className="grid gap-1">{clinic.map(link)}</ul>)}
         {admin.length > 0 && section(t('nav.administration'), <ul className="grid gap-1">{admin.map(link)}</ul>)}
         {section(
           t('nav.upcoming'),

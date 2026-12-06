@@ -23,7 +23,7 @@ import {
   TableRow,
 } from '@dentclinic/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { DoorOpen, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -36,7 +36,9 @@ import { api } from '@/lib/api';
 import { formatPhone } from '@/lib/format';
 import { applyServerErrors, errorMessage, fieldError } from '@/lib/forms';
 import { useI18n } from '@/lib/i18n';
+import { useRooms } from '@/lib/scheduling';
 import { can, useCurrentUser } from '@/lib/session';
+import { RoomsDialog } from './rooms-dialog';
 
 type FormInput = z.input<typeof branchSchema>;
 
@@ -124,6 +126,9 @@ function BranchesPage() {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<BranchDto | 'new' | null>(null);
   const [deleting, setDeleting] = useState<BranchDto | null>(null);
+  const [roomsFor, setRoomsFor] = useState<BranchDto | null>(null);
+  const rooms = useRooms();
+  const roomCount = (branchId: string) => rooms.data?.filter((r) => r.branchId === branchId).length ?? 0;
   const branches = useQuery({ queryKey: ['branches'], queryFn: () => api<BranchDto[]>('/branches') });
   const manage = can(me, 'branches.manage');
   const remove = useMutation({
@@ -156,6 +161,7 @@ function BranchesPage() {
                 <TableHead className="hidden md:table-cell">{t('fields.wilaya')}</TableHead>
                 <TableHead className="hidden md:table-cell">{t('fields.phone')}</TableHead>
                 <TableHead className="hidden sm:table-cell">{t('nav.users')}</TableHead>
+                <TableHead>{t('rooms.manage')}</TableHead>
                 <TableHead>{t('common.status')}</TableHead>
                 {manage && <TableHead className="w-24"><span className="sr-only">{t('common.actions')}</span></TableHead>}
               </TableRow>
@@ -172,6 +178,11 @@ function BranchesPage() {
                   <TableCell className="hidden md:table-cell">{wilayaName(b.wilayaCode)}</TableCell>
                   <TableCell className="hidden tabular md:table-cell" dir="ltr">{formatPhone(b.phone)}</TableCell>
                   <TableCell className="hidden text-muted-foreground sm:table-cell">{t('branches.users', { count: b.userCount })}</TableCell>
+                  <TableCell>
+                    <Button variant="outline" size="sm" onClick={() => setRoomsFor(b)}>
+                      <DoorOpen /> {t('rooms.count', { count: roomCount(b.id) })}
+                    </Button>
+                  </TableCell>
                   <TableCell><Badge variant={b.isActive ? 'success' : 'outline'}>{b.isActive ? t('common.active') : t('common.inactive')}</Badge></TableCell>
                   {manage && (
                     <TableCell>
@@ -189,6 +200,7 @@ function BranchesPage() {
           </Table>
         )}
       </Card>
+      {roomsFor && <RoomsDialog branch={roomsFor} canManage={manage} onClose={() => setRoomsFor(null)} />}
       {editing && <BranchDialog branch={editing} onClose={() => setEditing(null)} />}
       <ConfirmDialog
         open={Boolean(deleting)}

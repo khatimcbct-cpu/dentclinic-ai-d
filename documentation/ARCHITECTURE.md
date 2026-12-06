@@ -44,7 +44,7 @@ Request pipeline:
 5. `StandardSchemaValidationPipe`: request bodies, queries and params are validated with the shared Zod schemas (`@Body({ schema })`).
 6. `HttpExceptionFilter`: all errors are returned as `{ statusCode, code, message, issues? }`. `code` is a translation key (`errors.*`) shown by the front-end in the user's language. Prisma constraint errors are mapped to 409/404 responses.
 
-Modules: `auth`, `setup`, `users`, `roles`, `settings`, `branches`, `audit`, `dashboard`, `reference`, `health`.
+Modules: `auth`, `setup`, `users`, `roles`, `settings`, `branches`, `audit`, `dashboard`, `reference`, `health`, and from Phase 2 `patients`, `practitioners`, `resources` (rooms and appointment types) and `appointments`.
 
 Conventions:
 
@@ -63,8 +63,8 @@ Conventions:
 
 ## Data protection boundaries
 
-- Patient data (later phases) never leaves the clinic installation by default.
-- Future AI features (Phase 6) must minimise and pseudonymise data before any external call, and be disabled until the clinic explicitly configures them.
+- Patient data never leaves the clinic installation by default. Phase 2 stores patients and appointments locally only.
+- Future AI features (Phase 4) must minimise and pseudonymise data before any external call, and be disabled until the clinic explicitly configures them.
 - The future licence server only exchanges the installation ID, licence key, version and technical status. It uses signed licence tokens verified offline, with a grace period.
 
 ## Roadmap
@@ -72,9 +72,11 @@ Conventions:
 | Phase | Scope |
 |---|---|
 | 1 ✅ | Foundation: auth, RBAC, settings, branches, audit, setup, dashboard, i18n |
-| 2 | Patients CRM, doctors, rooms, appointment calendar |
-| 3 | Dental chart (FDI), treatments, clinical records, documents |
-| 4 | Billing, payments (cash/CIB/EDAHABIA/CCP/transfer), quotes, expenses, reports |
-| 5 | SMS/WhatsApp reminders, notifications |
-| 6 | AI assistant and voice receptionist (FR/AR/Darija) |
-| 7 | Licence server, signed updates |
+| 2 ✅ | Patient CRM, practitioners, branches, rooms, appointment types, appointment calendar |
+| 3 | WhatsApp, notifications, communication history |
+| 4 | AI receptionist, AI provider integration, voice processing, scheduling tools (FR/AR/Darija) |
+| 5 | Telephony, marketing, follow-up automation |
+| 6 | Financial management (billing, payments: cash/CIB/EDAHABIA/CCP/transfer), analytics, reports |
+| 7 | Licensing, installation packages, update mechanism, security testing, production deployment |
+
+Clinical records (dental chart, treatments, documents) are not assigned to a phase yet.

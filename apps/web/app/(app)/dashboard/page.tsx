@@ -1,19 +1,22 @@
 'use client';
 import type { BranchDto, DashboardSummary } from '@dentclinic/shared';
+import type { MessageKey } from '@dentclinic/translations';
 import { Alert, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, cn, Input, Label, NativeSelect, Skeleton } from '@dentclinic/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Activity, Building2, CheckCircle2, Circle, KeyRound, Users } from 'lucide-react';
+import { Activity, Building2, CalendarCheck, CalendarDays, CheckCircle2, Circle, Clock, KeyRound, Users, UsersRound } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { RequirePermission } from '@/components/require-permission';
-import { UPCOMING } from '@/components/nav';
+import { MODULE_ICONS, UPCOMING } from '@/components/nav';
 import { api } from '@/lib/api';
 import { formatDateTime, formatNumber, presetRange, type RangePreset } from '@/lib/format';
 import { errorMessage } from '@/lib/forms';
 import { useI18n } from '@/lib/i18n';
 import { can, useCurrentUser } from '@/lib/session';
-import { LoginActivityChart } from './login-activity-chart';
+import { DailyBarChart } from './daily-bar-chart';
+import { AppointmentStatusBadge } from '@/components/appointments/appointment-details-dialog';
+import { usePractitionerName } from '@/lib/scheduling';
 
 const PRESETS: RangePreset[] = ['today', 'last7', 'last30', 'thisMonth'];
 
@@ -62,6 +65,7 @@ function Dashboard() {
   }
 
   const checklistDone = s?.setupChecklist.every((c) => c.done);
+  const drName = usePractitionerName();
 
   return (
     <>
@@ -108,6 +112,72 @@ function Dashboard() {
 
       {summary.error && <Alert variant="error" className="mb-6">{errorMessage(i18n, summary.error)}</Alert>}
 
+      {s && (s.patients || s.appointments) && (
+        <>
+          <div className={cn('mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4', summary.isFetching && 'opacity-80 transition-opacity')}>
+            {s.patients && (
+              <Kpi label={t('dashboard.patientsActive')} value={n(s.patients.active)} sub={t('dashboard.newPatients', { count: s.patients.newInRange })} icon={UsersRound} />
+            )}
+            {s.appointments && (
+              <>
+                <Kpi label={t('dashboard.appointmentsToday')} value={n(s.appointments.today)} sub={t('dashboard.todayRemaining', { count: s.appointments.todayRemaining })} icon={Clock} />
+                <Kpi
+                  label={t('dashboard.appointmentsPeriod')}
+                  value={n(s.appointments.inRange)}
+                  sub={t('dashboard.completedNoShow', { completed: s.appointments.completed, noShows: s.appointments.noShows })}
+                  icon={CalendarDays}
+                />
+                <Kpi label={t('appointmentStatuses.CANCELLED')} value={n(s.appointments.cancelled)} icon={CalendarCheck} />
+              </>
+            )}
+          </div>
+          {s.appointments && (
+            <div className="mb-6 grid gap-6 lg:grid-cols-3">
+              <Card className="lg:col-span-2">
+                <CardHeader>
+                  <CardTitle>{t('dashboard.appointmentActivity')}</CardTitle>
+                  <CardDescription>{t('dashboard.appointmentActivityHint')}</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <DailyBarChart
+                    data={s.appointments.perDay}
+                    series={['booked', 'completed'] as const}
+                    labels={{ booked: t('dashboard.booked'), completed: t('dashboard.completed') }}
+                    caption={t('dashboard.appointmentActivity')}
+                  />
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle>{t('dashboard.agenda')}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {s.appointments.agenda.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{t('dashboard.agendaEmpty')}</p>
+                  ) : (
+                    <ul className="grid gap-3">
+                      {s.appointments.agenda.map((a) => (
+                        <li key={a.id} className="flex items-start gap-3 text-sm">
+                          <span className="w-12 shrink-0 tabular font-medium" dir="ltr">{a.startTime}</span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-medium">{a.patient.lastName} {a.patient.firstName}</p>
+                            <p className="truncate text-xs text-muted-foreground">{drName(a.practitioner)}{a.type ? ` · ${a.type.name}` : ''}</p>
+                          </div>
+                          <AppointmentStatusBadge status={a.status} />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <Button asChild variant="link" size="sm" className="mt-2 px-0">
+                    <Link href="/appointments">{t('dashboard.openAgenda')}</Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+        </>
+      )}
+
       <div className={cn('grid gap-4 sm:grid-cols-2 xl:grid-cols-4', summary.isFetching && 'opacity-80 transition-opacity')}>
         {s ? (
           <>
@@ -127,7 +197,18 @@ function Dashboard() {
             <CardTitle>{t('dashboard.loginActivity')}</CardTitle>
             <CardDescription>{t('dashboard.loginActivityHint')}</CardDescription>
           </CardHeader>
-          <CardContent>{s ? <LoginActivityChart data={s.loginActivity} /> : <Skeleton className="h-64" />}</CardContent>
+          <CardContent>
+            {s ? (
+              <DailyBarChart
+                data={s.loginActivity}
+                series={['success', 'failed'] as const}
+                labels={{ success: t('dashboard.successful'), failed: t('dashboard.failed') }}
+                caption={t('dashboard.loginActivity')}
+              />
+            ) : (
+              <Skeleton className="h-64" />
+            )}
+          </CardContent>
         </Card>
 
         <div className="grid content-start gap-6">
@@ -200,7 +281,7 @@ function Dashboard() {
         <CardContent>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {s?.modules.map((m) => {
-              const Icon = UPCOMING.find((u) => u.label === `modules.${m.module}`)?.icon ?? Circle;
+              const Icon = MODULE_ICONS[`modules.${m.module}` as MessageKey] ?? UPCOMING.find((u) => u.label === `modules.${m.module}`)?.icon ?? Circle;
               return (
                 <li key={m.module} className={cn('flex items-center gap-3 rounded-md border p-3', !m.available && 'border-dashed')}>
                   <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden />

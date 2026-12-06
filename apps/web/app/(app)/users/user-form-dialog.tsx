@@ -31,6 +31,7 @@ import { applyServerErrors, errorMessage, fieldError } from '@/lib/forms';
 import { useI18n } from '@/lib/i18n';
 import { useRoleLabel } from '@/lib/labels';
 import { useCurrentUser } from '@/lib/session';
+import { CheckboxList } from '@/components/checkbox-list';
 
 type FormInput = z.input<typeof createUserSchema>;
 
@@ -42,22 +43,6 @@ interface Props {
   branches: BranchDto[];
 }
 
-function CheckboxList({ items, value, onChange, disabledIds = [] }: { items: { id: string; label: string }[]; value: string[]; onChange: (v: string[]) => void; disabledIds?: string[] }) {
-  return (
-    <div className="grid gap-2 rounded-md border p-3 sm:grid-cols-2">
-      {items.map((item) => (
-        <label key={item.id} className="flex cursor-pointer items-center gap-2 text-sm">
-          <Checkbox
-            checked={value.includes(item.id)}
-            disabled={disabledIds.includes(item.id)}
-            onChange={(e) => onChange(e.target.checked ? [...value, item.id] : value.filter((v) => v !== item.id))}
-          />
-          {item.label}
-        </label>
-      ))}
-    </div>
-  );
-}
 
 export function UserFormDialog({ open, onOpenChange, user, roles, branches }: Props) {
   const i18n = useI18n();

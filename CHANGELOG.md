@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] — 2026-12-06 — Phase 2: Patients and scheduling
+
+### Added
+- Migration `20261206082613_phase2_patients_scheduling`: `sequences`, `patients`, `practitioners`, `practitioner_branches`, `rooms`, `appointment_types`, `appointments`, with CHECK constraints on appointment times and duration.
+- Patient CRM (API and screens): gap-free file numbers `P-000001`, Latin and Arabic names, guardian, CNAS/CASNOS/military/private coverage, CRM source and referrer, dated consents (Law 18-07 notice, SMS, WhatsApp), duplicate warning before creation, archive (cancels future appointments) and restore, statistics and appointment history. Opening a record is audited.
+- Practitioners with specialty, calendar colour, branches and optional link to a user account.
+- Rooms / chairs per branch (managed from the Branches page) and appointment types with default duration and colour.
+- Appointment calendar: day, week and list views, booking from a free slot, opening hours shading, current-time line, status workflow (confirm, arrive, start, complete, cancel with reason, no-show), editing with rescheduling rules.
+- Conflict detection on practitioner, room and patient under row locks (`READ COMMITTED`), verified with simultaneous requests.
+- Dashboard: active and new patients, today's appointments and remaining ones, appointments per day chart, today's agenda.
+- 10 new permissions (`patients.*`, `practitioners.*`, `appointments.*`) granted to the matching system roles on upgrade.
+- `GET /settings/schedule` for the calendar; Africa/Algiers date and time helpers shared by API and web.
+- New "Clinic" navigation section; FR, AR and EN translations for every new screen and error.
+- Tests: schema and time helper unit tests, calendar layout tests, 22 scheduling end-to-end tests (concurrency, conflicts, lifecycle, branch scoping, dashboard).
+
+### Changed
+- Roadmap aligned with the project plan: Phase 3 WhatsApp and notifications, Phase 4 AI receptionist, Phase 5 telephony and marketing, Phase 6 finance and analytics, Phase 7 licensing and production deployment.
+
 ## [0.1.0] — 2026-12-05 — Phase 1: Foundation
 
 ### Added
@@ -19,9 +37,4 @@ All notable changes to this project are documented here. Versions follow [Semant
 - Unit tests (shared, translations, API, web) and API end-to-end tests.
 
 ### Planned
-- Phase 2: patients (CRM), doctors, rooms, appointment calendar.
-- Phase 3: dental chart, treatment plans, clinical records and documents.
-- Phase 4: billing, payments (cash, CIB, EDAHABIA, CCP, transfer), quotes, expenses.
-- Phase 5: SMS/WhatsApp reminders and notifications.
-- Phase 6: AI assistant and AI voice receptionist (FR / AR / Darija), with privacy safeguards.
-- Phase 7: central licence server, signed updates.
+- See the roadmap in `documentation/ARCHITECTURE.md`.

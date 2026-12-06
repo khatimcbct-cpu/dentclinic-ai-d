@@ -67,3 +67,9 @@ export interface PublicClinicInfo {
   name: string;
   defaultLocale: 'fr' | 'ar' | 'en';
 }
+
+export interface ScheduleSettingsDto {
+  workingHours: WorkingHours;
+  defaultAppointmentMinutes: number;
+  timezone: string;
+}

@@ -22,7 +22,7 @@ with versioned SQL migrations in `packages/database/prisma/migrations`.
 | `communes` | Communes per wilaya. The table exists but is **not populated yet** (see below). |
 | `branches` | Clinic sites: name, code, phone, address, wilaya, main flag, active flag, soft delete. |
 | `users` | Staff accounts: email (unique), names, phone, Argon2id hash, locale, active flag, `all_branches`, forced password change, failed-login counter, lock time, last login. |
-| `roles` | System roles (`SUPER_ADMIN`, `CLINIC_ADMIN`, `DENTIST`, `ASSISTANT`, `RECEPTIONIST`, `ACCOUNTANT`, `MANAGER`) and custom roles. |
+| `roles` | System roles (`SUPER_ADMIN`, `CLINIC_ADMIN`, `BRANCH_MANAGER`, `DENTIST`, `RECEPTIONIST`, `ACCOUNTANT`, `MARKETING_MANAGER`) and custom roles. |
 | `permissions` | Permission catalogue (`users.create`, …), synchronised from `packages/shared`. |
 | `role_permissions` | Role ↔ permission. |
 | `user_roles` | User ↔ role. |
@@ -30,12 +30,35 @@ with versioned SQL migrations in `packages/database/prisma/migrations`.
 | `sessions` | Server-side sessions: SHA-256 of the session token and of the CSRF token, IP, user agent, last activity, expiry, revocation. |
 | `audit_logs` | Who did what, when, from where: action, entity, entity ID, metadata JSON, IP, user agent. |
 
+## Tables (Phase 2)
+
+| Table | Purpose |
+|---|---|
+| `sequences` | Named counters, incremented under a row lock (`SELECT … FOR UPDATE`). `patient` generates file numbers `P-000001`, `P-000002`, … without gaps or duplicates. |
+| `patients` | Administrative patient record (clinic-wide, not per branch): file number (unique), names in Latin and Arabic script, sex, date of birth (`DATE`), phones, e-mail, wilaya, commune, address, preferred language, coverage (`NONE`/`CNAS`/`CASNOS`/`MILITARY`/`PRIVATE`/`OTHER`) and insured number, guardian, CRM source, referrer, administrative notes, primary branch, consent dates (`sms_consent_at`, `whatsapp_consent_at`, `privacy_notice_at`), `archived_at`, `created_by_id`. Indexed on names, phone and guardian phone. **No clinical data** is stored here. |
+| `practitioners` | Dentists and specialists who receive appointments: names, specialty, phone, e-mail, calendar colour, optional link to a user account (`user_id`, unique), active flag, soft delete. |
+| `practitioner_branches` | Practitioner ↔ branch where they work. |
+| `rooms` | Treatment rooms / chairs of a branch, active flag, soft delete. |
+| `appointment_types` | Visit reasons with a default duration (5–480 min, multiple of 5) and colour. |
+| `appointments` | Branch, patient, practitioner, optional room and type, `start_at` / `end_at` (UTC), status (`SCHEDULED`, `CONFIRMED`, `ARRIVED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`, `NO_SHOW`), source (`FRONT_DESK`, `PHONE`, `WHATSAPP`, `AI_RECEPTIONIST`, `ONLINE`), reason, notes, cancellation reason, `status_changed_at`, `created_by_id`. CHECK constraints: `end_at > start_at`, and a duration from 5 to 480 minutes. Indexed by practitioner, room, patient and branch with `start_at`. |
+
+### Double-booking protection
+
+Bookings run in a `READ COMMITTED` transaction that first locks the practitioner, room and patient rows
+(`SELECT … FOR UPDATE`, always in that order, so two bookings cannot deadlock), then looks for an
+overlapping appointment in a blocking status (all except `CANCELLED` and `NO_SHOW`). Two receptionists booking
+the same slot at the same moment are therefore serialised: one succeeds, the other gets
+`409 errors.appointmentConflict`. `REPEATABLE READ` is deliberately not used here: its snapshot hides the
+row committed by the concurrent transaction. This is covered by an end-to-end test that fires
+simultaneous requests.
+
 ## Migrations
 
 | Migration | Content |
 |---|---|
 | `20261205145433_init_phase1_foundation` | All Phase 1 tables, indexes and foreign keys |
 | `20261205150000_clinic_settings_singleton` | `CHECK (id = 1)` on `clinic_settings` |
+| `20261206082613_phase2_patients_scheduling` | Patients, sequences, practitioners, rooms, appointment types, appointments, their indexes, foreign keys and CHECK constraints |
 
 Commands:
 
@@ -54,8 +77,8 @@ Rules:
 
 ## Reference data
 
-At every API start-up, `syncReferenceData()` idempotently upserts the wilayas, the permission catalogue
-and the seven system roles. Default role permissions are only granted when a permission or role is
+At every API start-up, `syncReferenceData()` idempotently upserts the wilayas, the permission catalogue,
+the seven system roles and the named sequences (starting at 0). Default role permissions are only granted when a permission or role is
 **new**, so changes a clinic makes to its roles are preserved across upgrades. `pnpm db:seed` runs the same sync.
 **No user account is ever seeded**: the first administrator is created through the setup procedure.
 

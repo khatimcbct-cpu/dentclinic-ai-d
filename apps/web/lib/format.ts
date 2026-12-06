@@ -70,3 +70,15 @@ export function presetRange(preset: RangePreset, now = new Date()): { from: stri
       return { from: `${today.slice(0, 8)}01`, to: today };
   }
 }
+
+/** Weekday name of a YYYY-MM-DD calendar date, e.g. "lundi" / "الاثنين". */
+export function formatWeekday(isoDate: string, locale: Locale, style: 'long' | 'short' = 'long'): string {
+  return new Intl.DateTimeFormat(intlLocale[locale], { weekday: style, timeZone: 'UTC' }).format(new Date(`${isoDate}T12:00:00Z`));
+}
+
+/** Full calendar date, e.g. "lundi 7 décembre 2026". */
+export function formatLongDate(isoDate: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(intlLocale[locale], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+    new Date(`${isoDate}T12:00:00Z`),
+  );
+}

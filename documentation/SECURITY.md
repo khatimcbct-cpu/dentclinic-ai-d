@@ -12,7 +12,7 @@ hosting choices).
 
 - **One installation per clinic.** Data stays in the clinic's own database and storage, and nothing is sent to the software provider.
 - The future licence server (Phase 7) will only receive the installation ID, licence key, software version and technical status, **never** patient data.
-- Future AI features (Phase 6) will be disabled by default. They will require explicit configuration by the clinic, and will minimise and pseudonymise data before any call to an external provider.
+- Future AI features (Phase 4) will be disabled by default. They will require explicit configuration by the clinic, and will minimise and pseudonymise data before any call to an external provider.
 - No analytics, trackers or third-party scripts in the front-end. The CSP restricts everything to `'self'`.
 
 ## Authentication
@@ -46,6 +46,23 @@ hosting choices).
 Logins (successful and failed, with reason), logouts, password changes and resets, session revocations, setup, and
 every create/update/deactivate of users, roles, branches and settings are recorded with actor, IP, user agent and
 time. Audit entries are written in the same transaction as the change. Passwords and tokens are never logged.
+
+Phase 2 adds patient, practitioner, room, appointment type and appointment events. **Opening a patient record
+is itself logged** (`patients.viewed`), so the clinic can answer "who consulted this file?". For updates only the
+names of the changed fields are recorded, never their values, so the audit log does not become a second copy of
+patient data.
+
+## Patient data (Phase 2)
+
+- Patient records, appointments and their notes are stored only in the clinic's own database. Nothing is sent to any
+  external service: no AI provider, no SMS or WhatsApp gateway, no central server.
+- The patient record is administrative. The notes fields warn staff not to type medical information there; clinical
+  data will get its own access-controlled module.
+- Consents (privacy notice under Law 18-07, SMS reminders, WhatsApp) are stored with the date they were given. Future
+  reminder modules must check them before sending anything.
+- Access is controlled by `patients.*` and `appointments.*` permissions. Appointments are scoped to the user's
+  branches; patients are clinic-wide, because a patient may visit several sites.
+- Patients are archived, never deleted. Archiving cancels their future appointments.
 
 ## Transport and headers
 

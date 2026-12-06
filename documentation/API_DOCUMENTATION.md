@@ -18,7 +18,7 @@ validates with.
 | 401 | `errors.unauthenticated`, `errors.invalidCredentials`, `errors.accountLocked` | No valid session / wrong credentials / locked for 15 min after 5 failures |
 | 403 | `errors.forbidden`, `errors.csrf`, `errors.passwordChangeRequired`, `errors.accountInactive` | Missing permission / CSRF or origin failure / must change password first / account deactivated |
 | 404 | `errors.notFound` | Unknown resource |
-| 409 | `errors.conflict`, `errors.emailTaken`, `errors.roleInUse`, … | Duplicate or constraint violation |
+| 409 | `errors.conflict`, `errors.emailTaken`, `errors.roleInUse`, `errors.appointmentConflict`, `errors.invalidStatusTransition`, `errors.appointmentLocked`, … | Duplicate, constraint violation or business rule |
 | 429 | `errors.rateLimited` | Rate limit exceeded |
 
 ## Endpoints (Phase 1)
@@ -37,7 +37,7 @@ validates with.
 | `PATCH /auth/profile` | authenticated | Names, phone, locale |
 | `GET /auth/sessions` | authenticated | The user's active sessions |
 | `DELETE /auth/sessions/:id` | authenticated | Revoke one of the user's sessions |
-| `GET /dashboard/summary?from&to` | `dashboard.view` | Counts and login activity per day (range ≤ 366 days) |
+| `GET /dashboard/summary?from&to&branchId` | `dashboard.view` | Counts and login activity per day (range ≤ 366 days). From Phase 2 also `patients` and `appointments` sections, each `null` without the matching view permission |
 | `GET /users` | `users.view` | List (`search`, `roleId`, `status` = active / inactive / all) |
 | `GET /users/:id` | `users.view` | Detail |
 | `POST /users` | `users.create` | Create (temporary password, forced change at first login) |
@@ -57,6 +57,47 @@ validates with.
 | `PUT /branches/:id` | `branches.manage` | Update |
 | `DELETE /branches/:id` | `branches.manage` | Soft delete (not the main branch) |
 | `GET /audit-logs` | `audit.view` | Filter by action, user, entity and date range |
+
+## Endpoints (Phase 2)
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /patients` | `patients.view` | Paginated list. `search` matches names (Latin and Arabic), file number and phones; `status` = active / archived / all; `branchId` (primary branch). Includes the next appointment |
+| `GET /patients/duplicates?phone&firstName&lastName&dateOfBirth&excludeId` | `patients.view` | Possible duplicates (same phone or guardian phone, or same name and date of birth) |
+| `GET /patients/:id` | `patients.view` | Detail with statistics. Writes a `patients.viewed` audit entry |
+| `POST /patients` | `patients.create` | Create. A phone or a guardian phone is required. The file number is assigned by the server |
+| `PUT /patients/:id` | `patients.update` | Update (an archived patient must be restored first) |
+| `POST /patients/:id/archive` | `patients.archive` | Archive and cancel future scheduled/confirmed appointments |
+| `POST /patients/:id/restore` | `patients.archive` | Restore |
+| `GET /practitioners?branchId&includeInactive` | `practitioners.view` | Practitioners in the user's branches |
+| `POST /practitioners` | `practitioners.manage` | Create (`branchIds` required; `userId` optional and unique) |
+| `PUT /practitioners/:id` | `practitioners.manage` | Update |
+| `DELETE /practitioners/:id` | `practitioners.manage` | Soft delete; refused with `errors.practitionerHasAppointments` while upcoming appointments exist |
+| `GET /rooms?branchId&includeInactive` | `branches.view` | Rooms in the user's branches |
+| `POST /rooms`, `PUT /rooms/:id`, `DELETE /rooms/:id` | `branches.manage` | Manage rooms (names unique per branch) |
+| `GET /appointment-types?includeInactive` | `appointments.view` | Appointment types |
+| `POST /appointment-types`, `PUT /appointment-types/:id`, `DELETE /appointment-types/:id` | `settings.update` | Manage types (duration 5–480 min, multiple of 5) |
+| `GET /settings/schedule` | `appointments.view` | Working hours, default appointment length and timezone, for the calendar |
+| `GET /appointments?from&to&branchId&practitionerId&patientId&includeCancelled` | `appointments.view` | Either `patientId` (full history, newest first) or `from` + `to` (≤ 62 days, chronological). Scoped to the user's branches |
+| `GET /appointments/:id` | `appointments.view` | Detail |
+| `POST /appointments` | `appointments.create` | `{ branchId, patientId, practitionerId, roomId?, typeId?, date, startTime, durationMinutes, reason?, notes?, source }`. Local date and time in Africa/Algiers |
+| `PUT /appointments/:id` | `appointments.update` | Update. Date, time, duration, practitioner, room, branch and patient can only change while the status is SCHEDULED or CONFIRMED (`errors.appointmentLocked`) |
+| `POST /appointments/:id/status` | `appointments.update` | `{ status }`: CONFIRMED, SCHEDULED, ARRIVED, IN_PROGRESS or COMPLETED, following the allowed transitions |
+| `POST /appointments/:id/cancel` | `appointments.cancel` | `{ status: "CANCELLED", cancelReason? }` or `{ status: "NO_SHOW" }` (only after the start time) |
+
+### Booking conflicts
+
+When the slot overlaps another appointment that is not cancelled or a no-show, the API answers `409` with
+`code: "errors.appointmentConflict"`, and `issues` says what clashes:
+
+```json
+{ "statusCode": 409, "code": "errors.appointmentConflict",
+  "issues": [{ "path": "practitionerId", "message": "errors.appointmentConflictPractitioner" },
+             { "path": "roomId", "message": "errors.appointmentConflictRoom" }] }
+```
+
+Possible paths: `practitionerId`, `roomId`, `patientId`. The check runs inside a transaction that locks the
+practitioner, room and patient rows, so simultaneous bookings cannot both succeed.
 
 ## Example (curl)
 

@@ -5,7 +5,7 @@ import type { Response } from 'express';
 import { Public } from '../../common/decorators/auth.decorators.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
-export const APP_VERSION = process.env['npm_package_version'] ?? '0.1.0';
+import { APP_VERSION } from '@dentclinic/shared';
 
 @ApiTags('Health')
 @Public()

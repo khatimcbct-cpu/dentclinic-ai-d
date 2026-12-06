@@ -278,6 +278,15 @@ describe('Patients, practitioners, rooms and appointments (e2e)', () => {
       expect((await r.post(`/patients/${p1}/archive`)).status).toBe(403);
     });
 
+    it('exposes opening hours to calendar users without full settings access', async () => {
+      const r = await staff('reception2@example.dz', 'RECEPTIONIST', { allBranches: true });
+      expect((await r.get('/settings')).status).toBe(403);
+      const res = await r.get('/settings/schedule');
+      expect(res.status).toBe(200);
+      expect(res.body.workingHours.fri.open).toBe(false);
+      expect(res.body.defaultAppointmentMinutes).toBe(30);
+    });
+
     it('lets the accountant see patients but not the agenda', async () => {
       const acc = await staff('compta@example.dz', 'ACCOUNTANT', { allBranches: true });
       expect((await acc.get('/patients')).status).toBe(200);

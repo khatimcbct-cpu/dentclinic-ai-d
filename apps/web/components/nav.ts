@@ -11,6 +11,8 @@ import {
   ScrollText,
   Settings,
   ShieldCheck,
+  Stethoscope,
+  ClipboardList,
   Users,
   UsersRound,
   LayoutDashboard,
@@ -27,6 +29,13 @@ export interface NavItem {
 
 export const MAIN_NAV: NavItem[] = [{ href: '/dashboard', label: 'nav.dashboard', icon: LayoutDashboard, permission: 'dashboard.view' }];
 
+export const CLINIC_NAV: NavItem[] = [
+  { href: '/appointments', label: 'nav.appointments', icon: CalendarDays, permission: 'appointments.view' },
+  { href: '/patients', label: 'nav.patients', icon: UsersRound, permission: 'patients.view' },
+  { href: '/practitioners', label: 'nav.practitioners', icon: Stethoscope, permission: 'practitioners.view' },
+  { href: '/appointment-types', label: 'nav.appointmentTypes', icon: ClipboardList, permission: 'appointments.view' },
+];
+
 export const ADMIN_NAV: NavItem[] = [
   { href: '/users', label: 'nav.users', icon: Users, permission: 'users.view' },
   { href: '/roles', label: 'nav.roles', icon: ShieldCheck, permission: 'roles.view' },
@@ -35,10 +44,14 @@ export const ADMIN_NAV: NavItem[] = [
   { href: '/audit', label: 'nav.audit', icon: ScrollText, permission: 'audit.view' },
 ];
 
+/** Icons of delivered modules (dashboard module list). */
+export const MODULE_ICONS: Partial<Record<MessageKey, LucideIcon>> = {
+  'modules.patients': UsersRound,
+  'modules.appointments': CalendarDays,
+};
+
 /** Roadmap modules: shown as non-interactive items so users know what is coming. */
 export const UPCOMING: { label: MessageKey; icon: LucideIcon; phase: number }[] = [
-  { label: 'modules.patients', icon: UsersRound, phase: 2 },
-  { label: 'modules.appointments', icon: CalendarDays, phase: 2 },
   { label: 'modules.whatsapp', icon: MessageCircle, phase: 3 },
   { label: 'modules.aiReceptionist', icon: Bot, phase: 4 },
   { label: 'modules.telephony', icon: Phone, phase: 5 },

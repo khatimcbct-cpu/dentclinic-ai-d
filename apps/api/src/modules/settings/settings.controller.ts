@@ -19,6 +19,15 @@ export class SettingsController {
     return this.settings.getPublic();
   }
 
+  /** Opening hours and default duration, needed by everyone who uses the calendar. */
+  @Get('schedule')
+  @ApiCookieAuth()
+  @RequirePermissions('appointments.view')
+  async schedule() {
+    const s = await this.settings.get();
+    return { workingHours: s.workingHours, defaultAppointmentMinutes: s.defaultAppointmentMinutes, timezone: s.timezone };
+  }
+
   @Get()
   @ApiCookieAuth()
   @RequirePermissions('settings.view')
