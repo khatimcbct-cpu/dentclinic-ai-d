@@ -50,6 +50,8 @@ export interface DashboardSummary {
   } | null;
   /** null when the user lacks `communications.view`. WhatsApp messages in the period (all branches). */
   messaging: { enabled: boolean; sent: number; delivered: number; read: number; failed: number; received: number } | null;
+  /** null when the user lacks `ai.view`. AI receptionist activity in the period. */
+  ai: { enabled: boolean; conversations: number; replies: number; booked: number; handedOff: number } | null;
   setupChecklist: { key: string; done: boolean }[];
   modules: DashboardModuleStatus[];
 }

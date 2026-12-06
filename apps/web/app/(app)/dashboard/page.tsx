@@ -3,7 +3,7 @@ import type { BranchDto, DashboardSummary } from '@dentclinic/shared';
 import type { MessageKey } from '@dentclinic/translations';
 import { Alert, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, cn, Input, Label, NativeSelect, Skeleton } from '@dentclinic/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Activity, Building2, CalendarCheck, CalendarDays, CheckCircle2, Circle, Clock, KeyRound, MessageCircle, Send, TriangleAlert, Users, UsersRound } from 'lucide-react';
+import { Activity, Bot, Building2, CalendarCheck, CalendarDays, CheckCircle2, Circle, Clock, Hand, KeyRound, MessageCircle, Send, TriangleAlert, Users, UsersRound } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { PageHeader } from '@/components/page-header';
@@ -112,7 +112,7 @@ function Dashboard() {
 
       {summary.error && <Alert variant="error" className="mb-6">{errorMessage(i18n, summary.error)}</Alert>}
 
-      {s && (s.patients || s.appointments || s.messaging) && (
+      {s && (s.patients || s.appointments || s.messaging || s.ai) && (
         <>
           <div className={cn('mb-6 grid gap-4 empty:hidden sm:grid-cols-2 xl:grid-cols-4', summary.isFetching && 'opacity-80 transition-opacity')}>
             {s.patients && (
@@ -195,6 +195,26 @@ function Dashboard() {
                   />
                   <Kpi label={t('dashboard.messagesReceived')} value={n(s.messaging.received)} icon={MessageCircle} />
                   <Kpi label={t('dashboard.messagesFailed')} value={n(s.messaging.failed)} icon={TriangleAlert} />
+                </div>
+              )}
+            </section>
+          )}
+          {s.ai && (
+            <section className="mb-6" aria-labelledby="dash-ai">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 id="dash-ai" className="text-sm font-semibold text-muted-foreground">{t('dashboard.aiTitle')}</h2>
+                <Button asChild variant="link" size="sm" className="px-0">
+                  <Link href="/ai-receptionist">{t('dashboard.openAi')}</Link>
+                </Button>
+              </div>
+              {!s.ai.enabled && s.ai.conversations === 0 ? (
+                <Alert variant="info">{t('dashboard.aiDisabled')}</Alert>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  <Kpi label={t('dashboard.aiConversations')} value={n(s.ai.conversations)} icon={MessageCircle} />
+                  <Kpi label={t('dashboard.aiReplies')} value={n(s.ai.replies)} icon={Bot} />
+                  <Kpi label={t('dashboard.aiBooked')} value={n(s.ai.booked)} icon={CalendarCheck} />
+                  <Kpi label={t('dashboard.aiHandedOff')} value={n(s.ai.handedOff)} icon={Hand} />
                 </div>
               )}
             </section>

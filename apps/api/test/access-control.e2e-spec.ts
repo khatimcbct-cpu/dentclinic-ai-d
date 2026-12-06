@@ -175,7 +175,7 @@ describe('Users, roles, settings and access control (e2e)', () => {
     expect(res.body.system.logins).toBeGreaterThanOrEqual(4);
     expect(res.body.loginActivity).toHaveLength(1);
     const available = res.body.modules.filter((m: { available: boolean }) => m.available).map((m: { module: string }) => m.module);
-    expect(available).toEqual(['patients', 'appointments', 'whatsapp']);
+    expect(available).toEqual(['patients', 'appointments', 'whatsapp', 'aiReceptionist']);
     expect(res.body.setupChecklist.find((c: { key: string }) => c.key === 'taxIdentifiers').done).toBe(true);
 
     const invalid = await admin.get('/dashboard/summary?from=2026-12-05&to=2026-12-01');

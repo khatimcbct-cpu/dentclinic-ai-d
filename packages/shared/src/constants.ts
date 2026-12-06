@@ -28,4 +28,4 @@ export const CSRF_HEADER = 'x-csrf-token';
 export const LOCALE_COOKIE = 'dc_locale';
 
 /** Application version, reported by /health and Swagger. Kept equal to package.json by a unit test. */
-export const APP_VERSION = '0.3.0';
+export const APP_VERSION = '0.4.0';

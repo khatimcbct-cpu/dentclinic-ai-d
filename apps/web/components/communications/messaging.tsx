@@ -27,7 +27,7 @@ import {
   Textarea,
 } from '@dentclinic/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, CheckCheck, Clock, FileText, MessageSquareText, NotebookPen, Phone, Send, TriangleAlert, UserRound } from 'lucide-react';
+import { Bot, Check, CheckCheck, Clock, FileText, MessageSquareText, NotebookPen, Phone, Send, TriangleAlert, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
@@ -264,6 +264,9 @@ function MessageBubble({ m }: { m: MessageDto }) {
         <p className="mt-1 flex flex-wrap items-center justify-end gap-1.5 text-[11px] text-muted-foreground">
           {m.createdBy && (
             <span className="inline-flex items-center gap-1"><UserRound className="size-3" aria-hidden />{m.createdBy}</span>
+          )}
+          {m.aiGenerated && (
+            <span className="inline-flex items-center gap-1 text-primary"><Bot className="size-3" aria-hidden />{t('communications.aiReply')}</span>
           )}
           <span className="tabular" dir="ltr">{formatDateTime(m.sentAt ?? m.createdAt)}</span>
           {outbound && !isLog && <StatusIcon status={m.status} />}

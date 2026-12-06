@@ -64,6 +64,19 @@ simultaneous requests.
 The sending queue is the `messages` table itself: a worker claims a `QUEUED` row with a conditional update
 (`QUEUED → SENDING`), so several processes (worker and cron CLI) never send the same message twice.
 
+## Tables (Phase 4)
+
+| Table | Purpose |
+|---|---|
+| `ai_config` | Single row (`CHECK (id = 1)`): enabled flag, **encrypted** OpenAI API key (`api_key_enc`, AES-256-GCM, associated data `ai.api_key`), chat and transcription model IDs, assistant name, practical information written by the clinic, switches (WhatsApp auto-reply, voice-note transcription, booking, cancellation), limits (replies per conversation, replies per day), data-processing acknowledgement (date and user, required to enable), result of the last connection test. |
+| `ai_conversations` | One conversation of the assistant: channel (`WHATSAPP` or `CONSOLE`), status (`ACTIVE`, `HANDED_OFF`, `CLOSED`), patient (nullable, `SET NULL` on deletion), phone, hand-off reason, reply counter, prompt and completion token totals, staff member for console tests, last activity. |
+| `ai_messages` | Full local transcript: role (`USER`, `ASSISTANT`, `TOOL`), content as written (unredacted, stored locally only), tool name, call ID, arguments and requested calls (JSON), token usage per provider call. Deleted with the conversation. |
+
+`messages.ai_generated` marks WhatsApp replies written by the assistant (no staff author); the inbox counts them as
+replies. `notifications.type` gains `AI_HANDOFF` and `AI_BOOKED`. Appointments booked by the assistant use the
+existing source `AI_RECEPTIONIST`; those booked from WhatsApp have no `created_by_id`, console tests carry the
+tester's ID.
+
 ## Migrations
 
 | Migration | Content |

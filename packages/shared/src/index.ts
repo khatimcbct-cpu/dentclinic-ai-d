@@ -18,3 +18,4 @@ export * from './schemas/practitioners.js';
 export * from './schemas/rooms.js';
 export * from './schemas/appointments.js';
 export * from './schemas/messaging.js';
+export * from './schemas/ai.js';

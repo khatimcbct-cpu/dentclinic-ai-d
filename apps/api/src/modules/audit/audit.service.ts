@@ -52,6 +52,14 @@ export const AuditAction = {
   messageTemplateDeleted: 'message_templates.deleted',
   messageSent: 'communications.message_sent',
   contactLogged: 'communications.contact_logged',
+  aiSettingsUpdated: 'ai.settings_updated',
+  aiTested: 'ai.tested',
+  aiConversationStarted: 'ai.conversation_started',
+  aiAppointmentBooked: 'ai.appointment_booked',
+  aiAppointmentCancelled: 'ai.appointment_cancelled',
+  aiHandedOff: 'ai.handed_off',
+  aiResumed: 'ai.resumed',
+  aiTranscribed: 'ai.transcribed',
 } as const;
 export type AuditActionName = (typeof AuditAction)[keyof typeof AuditAction];
 

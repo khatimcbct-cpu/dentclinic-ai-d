@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '@dentclinic/database';
+import { Prisma } from '@dentclinic/database';
 import { DEFAULT_TIMEZONE, ERROR_CODES, type DashboardModuleStatus, type DashboardSummary, type dashboardQuerySchema } from '@dentclinic/shared';
 import type { z } from 'zod';
 import { Errors } from '../../common/errors.js';
@@ -22,7 +22,7 @@ const MODULES: DashboardModuleStatus[] = [
   { module: 'patients', available: true, phase: 2 },
   { module: 'appointments', available: true, phase: 2 },
   { module: 'whatsapp', available: true, phase: 3 },
-  { module: 'aiReceptionist', available: false, phase: 4 },
+  { module: 'aiReceptionist', available: true, phase: 4 },
   { module: 'telephony', available: false, phase: 5 },
   { module: 'marketing', available: false, phase: 5 },
   { module: 'finance', available: false, phase: 6 },
@@ -179,10 +179,26 @@ export class DashboardService {
       };
     }
 
+    let ai: DashboardSummary['ai'] = null;
+    if (auth.isSuperAdmin || auth.permissions.has('ai.view')) {
+      // AI receptionist activity in the range (counts only).
+      const inRange = { gte: from, lt: to };
+      const [config, conversations, replies, booked, handedOff] = await Promise.all([
+        this.prisma.aiConfig.findUnique({ where: { id: 1 }, select: { enabled: true } }),
+        this.prisma.aiConversation.count({ where: { channel: 'WHATSAPP', createdAt: inRange } }),
+        this.prisma.aiMessage.count({ where: { role: 'ASSISTANT', toolCalls: { equals: Prisma.DbNull }, createdAt: inRange, conversation: { channel: 'WHATSAPP' } } }),
+        // WhatsApp bookings only: console tests are made under a staff account.
+        this.prisma.appointment.count({ where: { source: 'AI_RECEPTIONIST', createdById: null, createdAt: inRange } }),
+        this.prisma.aiConversation.count({ where: { channel: 'WHATSAPP', status: 'HANDED_OFF', lastActivityAt: inRange } }),
+      ]);
+      ai = { enabled: Boolean(config?.enabled), conversations, replies, booked, handedOff };
+    }
+
     return {
       patients,
       appointments,
       messaging,
+      ai,
       range: { from: q.from, to: q.to, branchId: q.branchId ?? null },
       system: { activeUsers, inactiveUsers, branches, activeSessions, logins, failedLogins },
       loginActivity: [...perDay.values()],

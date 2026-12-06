@@ -48,6 +48,13 @@ export const ERROR_CODES = {
   templateVariableUnknown: 'errors.templateVariableUnknown',
   templateVariableCount: 'errors.templateVariableCount',
   templateNameFormat: 'errors.templateNameFormat',
+  aiNotConfigured: 'errors.aiNotConfigured',
+  aiDisabled: 'errors.aiDisabled',
+  aiAcknowledgementRequired: 'errors.aiAcknowledgementRequired',
+  aiProviderError: 'errors.aiProviderError',
+  aiLimitReached: 'errors.aiLimitReached',
+  aiConversationClosed: 'errors.aiConversationClosed',
+  audioInvalid: 'errors.audioInvalid',
   internal: 'errors.internal',
 } as const;
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

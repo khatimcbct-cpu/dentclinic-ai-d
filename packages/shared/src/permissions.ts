@@ -84,6 +84,10 @@ export const PERMISSION_DEFINITIONS = define([
   { key: 'communications.view', module: 'communications', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'DENTIST', 'BRANCH_MANAGER'] },
   { key: 'communications.send', module: 'communications', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'BRANCH_MANAGER'] },
   { key: 'communications.configure', module: 'communications', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
+  // AI receptionist (conversations contain personal data: sensitive)
+  { key: 'ai.view', module: 'ai', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'BRANCH_MANAGER'] },
+  { key: 'ai.console', module: 'ai', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST'] },
+  { key: 'ai.configure', module: 'ai', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
   // Audit
   { key: 'audit.view', module: 'audit', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
 ]);

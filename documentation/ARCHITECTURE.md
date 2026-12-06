@@ -70,6 +70,29 @@ Meta webhook (signed) ─► statuses (DELIVERED, READ, failed) and inbound mess
 - Free text is only allowed within 24 hours of the patient's last message, as required by WhatsApp; outside it,
   only approved templates can be sent.
 
+### AI receptionist (Phase 4)
+
+```
+WhatsApp webhook ─► stored inbound message ─► (auto-reply on, no staff reply < 12 h, not handed off)
+   voice note ─► Graph media download ─► /audio/transcriptions ─┐
+   text ────────────────────────────────────────────────────────┴─► ReceptionistService
+console (staff test) ───────────────────────────────────────────────►   │ pseudonymise history
+                                                                         ▼
+                                   OpenAI /chat/completions (tools, store:false) ◄─► tool execution in the API
+                                                                         │   (slots, booking, cancellation, hand-off)
+                                                                         ▼
+                              ai_messages (local transcript) ─► WhatsApp text reply (ai_generated) or console
+```
+
+- `AiModule` depends on Appointments and Communications; `MessagingService` exposes an inbound hook that the AI module
+  registers at start-up (no circular module dependency). Inbound processing is asynchronous so the webhook answers
+  Meta immediately; messages from one number are processed in order.
+- The tool loop runs at most 5 rounds; the last round has no tools, so the model must answer.
+- Bookings reuse `AppointmentsService` (`createForAssistant` / `cancelForAssistant`): same validation, row locks and
+  conflict checks as staff bookings, then the usual WhatsApp confirmation.
+- Failures are never hidden: a provider error, an unsent reply or an untranscribable voice note hands the
+  conversation to staff with the reason, and notifies them.
+
 ## Web (Next.js)
 
 - `(auth)` route group: `/login`, `/setup`, `/change-password`. `(app)` group: authenticated pages inside `AppShell`.
@@ -84,7 +107,9 @@ Meta webhook (signed) ─► statuses (DELIVERED, READ, failed) and inbound mess
 - Patient data never leaves the clinic installation by default. Phase 2 stores patients and appointments locally only.
 - WhatsApp (Phase 3, opt-in) sends the patient's phone number and administrative message text to Meta's Cloud API.
   Clinical fields are excluded by design (see SECURITY.md).
-- Future AI features (Phase 4) must minimise and pseudonymise data before any external call, and be disabled until the clinic explicitly configures them.
+- The AI receptionist (Phase 4, opt-in) sends pseudonymised conversation text to the configured OpenAI-compatible API.
+  Names, phone numbers, e-mails and long digit sequences are replaced before every call; medical records are never
+  sent (see SECURITY.md).
 - The future licence server only exchanges the installation ID, licence key, version and technical status. It uses signed licence tokens verified offline, with a grace period.
 
 ## Roadmap
@@ -94,7 +119,7 @@ Meta webhook (signed) ─► statuses (DELIVERED, READ, failed) and inbound mess
 | 1 ✅ | Foundation: auth, RBAC, settings, branches, audit, setup, dashboard, i18n |
 | 2 ✅ | Patient CRM, practitioners, branches, rooms, appointment types, appointment calendar |
 | 3 ✅ | WhatsApp, notifications, communication history |
-| 4 | AI receptionist, AI provider integration, voice processing, scheduling tools (FR/AR/Darija) |
+| 4 ✅ | AI receptionist, AI provider integration, voice processing, scheduling tools (FR/AR/Darija) |
 | 5 | Telephony, marketing, follow-up automation |
 | 6 | Financial management (billing, payments: cash/CIB/EDAHABIA/CCP/transfer), analytics, reports |
 | 7 | Licensing, installation packages, update mechanism, security testing, production deployment |

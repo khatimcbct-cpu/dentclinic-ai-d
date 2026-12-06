@@ -25,11 +25,17 @@ enter them in each Node.js application's *Environment variables* section instead
 | `SWAGGER_ENABLED` | | `false` | Serves the OpenAPI UI at `/api/docs`. Enable it in development only. |
 | `LOG_LEVEL` | | `info` | `error`, `warn`, `info` or `debug`. |
 | `WHATSAPP_GRAPH_URL` | | `https://graph.facebook.com/v23.0` | Base URL of Meta's Graph API, including the version. Check the version against Meta's changelog when upgrading; versions are retired about two years after release. Change it only to move to a newer version (the tests point it to a local fake server). |
+| `OPENAI_BASE_URL` | | `https://api.openai.com/v1` | OpenAI-compatible API used by the AI receptionist (chat completions with tools, `GET /models/{id}` for the connection test, `/audio/transcriptions`). Only used once an administrator enables the receptionist. Change it only for an OpenAI-compatible endpoint you trust as a data processor (the tests point it to a local fake server). |
+| `AI_REQUEST_TIMEOUT` | | `30` | Timeout of one AI provider request, in seconds (5–120). |
+| `AI_MAX_AUDIO_MB` | | `10` | Largest voice note accepted for transcription, in MB (1–25; the provider accepts 25 MB at most). Keep the reverse proxy's body limit (`client_max_body_size 10m` in the nginx example) at least as large for console recordings. |
 | `MESSAGING_WORKER` | | `true` | Runs the WhatsApp sender inside the API process (every minute: queue due reminders, send queued messages, retry temporary failures). Set `false` if you run `pnpm messaging:run` from cron instead. |
 
 WhatsApp credentials (access token, app secret) are **not** environment variables: administrators enter them in
 *Administration › WhatsApp*, and they are stored encrypted with `APP_ENCRYPTION_KEY`, which is therefore required to
 enable WhatsApp.
+
+The OpenAI API key is not an environment variable either: it is entered in *Administration › Réceptionniste IA*
+and stored encrypted with `APP_ENCRYPTION_KEY`. It is never sent to the browser.
 
 ## Web
 

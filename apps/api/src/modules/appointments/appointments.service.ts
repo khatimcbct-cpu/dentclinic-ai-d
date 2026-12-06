@@ -98,8 +98,9 @@ export class AppointmentsService {
     return { branchId: { in: auth.branchIds } };
   }
 
-  private canUseBranch(auth: AuthContext, branchId: string) {
-    return auth.isSuperAdmin || auth.user.allBranches || auth.branchIds.includes(branchId);
+  /** `auth` null = system booking (AI receptionist), allowed on every branch. */
+  private canUseBranch(auth: AuthContext | null, branchId: string) {
+    return !auth || auth.isSuperAdmin || auth.user.allBranches || auth.branchIds.includes(branchId);
   }
 
   async list(auth: AuthContext, q: ListQuery): Promise<AppointmentDto[]> {
@@ -129,7 +130,7 @@ export class AppointmentsService {
   }
 
   /** Checks references and returns the UTC interval. */
-  private async validate(auth: AuthContext, input: Input, tx: Tx, current?: { patientId: string }) {
+  private async validate(auth: AuthContext | null, input: Input, tx: Tx, current?: { patientId: string }) {
     if (!this.canUseBranch(auth, input.branchId)) throw Errors.forbidden('Branch outside your scope');
     const issue = (path: string, message: string = ERROR_CODES.validation) =>
       new AppError(HttpStatus.BAD_REQUEST, ERROR_CODES.validation, `Invalid ${path}`, [{ path, message }]);
@@ -198,22 +199,57 @@ export class AppointmentsService {
   }
 
   async create(auth: AuthContext, input: Input, meta: RequestMeta): Promise<AppointmentDto> {
+    return this.book(auth, input, { actorId: auth.user.id, meta, metadata: { source: input.source } });
+  }
+
+  /**
+   * Booking made by the AI receptionist. Same validation, conflict checks and locks as a
+   * staff booking; `byUserId` is the staff member when the request came from the test console.
+   */
+  async createForAssistant(input: Omit<Input, 'source'>, ctx: { conversationId: string; byUserId: string | null }): Promise<AppointmentDto> {
+    return this.book(null, { ...input, source: 'AI_RECEPTIONIST' }, { actorId: ctx.byUserId, metadata: { source: 'AI_RECEPTIONIST', aiConversationId: ctx.conversationId } });
+  }
+
+  private async book(auth: AuthContext | null, input: Input, log: { actorId: string | null; meta?: RequestMeta; metadata: Record<string, unknown> }): Promise<AppointmentDto> {
     const row = await this.prisma.$transaction(async (tx) => {
       const { startAt, endAt } = await this.validate(auth, input, tx);
       await this.assertNoConflict(tx, input, startAt, endAt);
       const { date: _d, startTime: _s, durationMinutes: _m, ...data } = input;
       const created = await tx.appointment.create({
-        data: { ...data, startAt, endAt, createdById: auth.user.id },
+        data: { ...data, startAt, endAt, createdById: log.actorId },
         include: appointmentInclude,
       });
       await this.audit.log(
-        { action: AuditAction.appointmentCreated, actorId: auth.user.id, entityType: 'appointment', entityId: created.id, meta, metadata: { source: input.source } },
+        { action: AuditAction.appointmentCreated, actorId: log.actorId, entityType: 'appointment', entityId: created.id, meta: log.meta, metadata: log.metadata },
         tx,
       );
       return created;
     }, BOOKING_TX);
     // After commit; never fails the booking (WhatsApp disabled, no consent... are no-ops).
     await this.messaging.onAppointmentEvent(row.id, 'created');
+    return toAppointmentDto(row);
+  }
+
+  /** Cancellation requested through the AI receptionist: only the patient's own future appointments. */
+  async cancelForAssistant(id: string, patientId: string, ctx: { conversationId: string; byUserId: string | null }): Promise<AppointmentDto> {
+    const row = await this.prisma.$transaction(async (tx) => {
+      const current = await tx.appointment.findFirst({ where: { id, patientId } });
+      if (!current) throw Errors.notFound('Appointment');
+      if (!canTransition(current.status, 'CANCELLED') || current.startAt.getTime() <= Date.now()) {
+        throw new AppError(HttpStatus.CONFLICT, ERROR_CODES.invalidStatusTransition, `Cannot cancel a ${current.status} appointment`);
+      }
+      const updated = await tx.appointment.update({
+        where: { id },
+        data: { status: 'CANCELLED', statusChangedAt: new Date(), cancelReason: 'Demande du patient (réceptionniste IA)' },
+        include: appointmentInclude,
+      });
+      await this.audit.log(
+        { action: AuditAction.appointmentCancelled, actorId: ctx.byUserId, entityType: 'appointment', entityId: id, metadata: { from: current.status, to: 'CANCELLED', source: 'AI_RECEPTIONIST', aiConversationId: ctx.conversationId } },
+        tx,
+      );
+      return updated;
+    });
+    await this.messaging.onAppointmentEvent(row.id, 'cancelled');
     return toAppointmentDto(row);
   }
 

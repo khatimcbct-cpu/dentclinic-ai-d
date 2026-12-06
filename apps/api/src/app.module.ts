@@ -6,6 +6,7 @@ import type { AppConfig } from './config/env.js';
 import { AuthGuard } from './common/guards/auth.guard.js';
 import { PermissionsGuard } from './common/guards/permissions.guard.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { AiModule } from './modules/ai/ai.module.js';
 import { AppointmentsModule } from './modules/appointments/appointments.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
@@ -48,6 +49,7 @@ export class AppModule {
         ResourcesModule,
         AppointmentsModule,
         CommunicationsModule,
+        AiModule,
         DashboardModule,
         SystemModule,
       ],

@@ -6,11 +6,12 @@ Each clinic runs **its own installation** (web front-end + API + MySQL database)
 hosting or a VPS. Patient data stays in the clinic's database. A future central licence server
 (Phase 7) will never receive patient data.
 
-> **Status: Phase 3 (WhatsApp and communications) complete.** Phase 1 delivered authentication, users, roles
+> **Status: Phase 4 (AI receptionist) complete.** Phase 1 delivered authentication, users, roles
 > and permissions, clinic settings, branches, audit log, first-run setup and dashboard. Phase 2 added the
-> patient CRM, practitioners, rooms, appointment types and the appointment calendar. Phase 3 adds WhatsApp
-> messaging, automatic appointment messages, the communication history and notifications. The AI receptionist,
-> telephony, marketing and finance come in later phases (see `CHANGELOG.md`).
+> patient CRM, practitioners, rooms, appointment types and the appointment calendar. Phase 3 added WhatsApp
+> messaging, automatic appointment messages, the communication history and notifications. Phase 4 adds the AI
+> receptionist (OpenAI) on WhatsApp, with voice-note transcription, scheduling tools and a test console.
+> Telephony, marketing and finance come in later phases (see `CHANGELOG.md`).
 
 ## Features (Phase 1)
 
@@ -43,6 +44,16 @@ hosting or a VPS. Patient data stays in the clinic's database. A future central 
 - Contact log for phone calls and visits at the desk; communication history on the patient record; send a template from an appointment
 - In-app notifications for new messages and failed sends; WhatsApp figures on the dashboard
 - Message content limited to administrative data (no visit reason or notes); `pnpm messaging:run` for cron on hosts that suspend idle processes
+
+## Features (Phase 4)
+
+- AI receptionist (OpenAI, key entered by the clinic and stored encrypted), disabled by default and enabled only after the administrator acknowledges the data-processing notice
+- Automatic WhatsApp replies in French, Arabic, Algerian Darija or English: opening hours, practical information, free slots, booking and (optionally) cancellation for patients recognised by their number; new callers' requests handed to staff
+- Scheduling tools executed by the API: opening hours, practitioner and patient conflicts, 1-hour lead time, 14-day window, same transactional booking as staff
+- Pseudonymisation before every call (names, phone numbers, e-mails, ID numbers); no medical record sent; `store: false`
+- Voice notes transcribed (WhatsApp and the console microphone); audio never stored
+- Hand-off to staff on request, limits, provider errors or unsent replies, with notifications; staff can hand a conversation back or close it; the assistant stays silent for 12 h after a staff reply
+- Console (`/ai-receptionist`): conversation list and transcripts with tool steps, test as an unknown caller or as a patient, microphone dictation; dashboard figures
 
 ## Stack
 

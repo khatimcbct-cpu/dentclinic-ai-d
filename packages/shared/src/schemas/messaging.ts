@@ -163,6 +163,8 @@ export interface MessageDto {
   body: string;
   errorMessage: string | null;
   createdBy: string | null;
+  /** Written by the AI receptionist (no staff author). */
+  aiGenerated: boolean;
   scheduledAt: string;
   sentAt: string | null;
   deliveredAt: string | null;
@@ -192,7 +194,7 @@ export interface ThreadDto {
   whatsappConsent: boolean;
 }
 
-export const NOTIFICATION_TYPES = ['MESSAGE_RECEIVED', 'MESSAGE_FAILED'] as const;
+export const NOTIFICATION_TYPES = ['MESSAGE_RECEIVED', 'MESSAGE_FAILED', 'AI_HANDOFF', 'AI_BOOKED'] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 export interface NotificationDto {

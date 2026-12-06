@@ -80,13 +80,48 @@ patient data.
   logged. The audit log records only *which* secret changed.
 - **Webhook.** Incoming events are accepted only with a valid HMAC-SHA256 signature (`X-Hub-Signature-256`) computed
   with the app secret over the raw body, compared in constant time. The subscription handshake requires the verify
-  token. Media files are never downloaded.
+  token. Media files are only downloaded for voice-note transcription when the AI receptionist enables it (Phase 4);
+  they are never stored.
 - **No invented results.** Message statuses come from Meta's API responses and webhook events only. Failures are
   stored with Meta's error message and shown to staff.
 - **Permissions.** `communications.view` (history), `communications.send` (sending, contact log) and
   `communications.configure` (WhatsApp settings, templates). Audit actions: `messaging.settings_updated`,
   `messaging.tested`, `message_templates.*`, `communications.message_sent`, `communications.contact_logged`
   (message text is not copied into the audit log).
+
+## AI receptionist (Phase 4)
+
+- **Off by default.** Nothing is sent to an AI provider until an administrator enters an API key and a model,
+  acknowledges the data-processing notice (date and user recorded) and enables the receptionist. WhatsApp
+  auto-reply and voice-note transcription are separate switches, also off by default.
+- **The provider acts as a data processor.** Conversation text (and voice notes, if transcription is on) is sent to
+  OpenAI or the endpoint in `OPENAI_BASE_URL`. Requests set `store: false`; the clinic should still check its account's
+  retention settings, mention the processor in its privacy notice and ANPDP declaration, and use a project key with a
+  spending limit. No central DentClinic server is involved.
+- **Pseudonymisation before every call.** `pseudonymize()` (shared package, unit-tested) replaces e-mail addresses,
+  phone numbers and long digit sequences (insurance or ID numbers) with `[EMAIL]` / `[NUMERO]`, and the patient's
+  known names (Latin and Arabic first and last names, guardian) with `[NOM]`, as whole words in any case. The system
+  prompt tells the model the caller is identified by phone and must not be asked for their name. The full text is kept
+  only in the local `ai_messages` table.
+- **No medical record leaves the server.** Tools return only clinic data (branches, practitioners, services, free
+  slots) and the patient's upcoming appointments (date, time, practitioner, service). Notes, history, documents and
+  patient identifiers are never sent. The system prompt forbids diagnoses and treatment advice and directs
+  emergencies to the clinic or emergency services.
+- **New callers cannot be booked directly.** Booking a new patient would require sending their name; instead, the
+  assistant finds slots and hands the request to staff. Only patients matched by phone number (unambiguous match,
+  not archived) can book or cancel, and only their own appointments.
+- **The model never acts directly.** It can only request the tools listed in API_DOCUMENTATION.md; the API validates
+  every argument, re-checks availability, and books through the same transactional service as staff. A booking
+  outside opening hours, the 14-day window or a free slot is refused.
+- **Limits.** Replies per conversation (beyond: hand-off) and per day (beyond: no reply); console endpoints are rate
+  limited; uploads are limited by type and size and never stored.
+- **Staff stay in control.** The assistant is silent for 12 h after a staff member writes to a number; staff can hand a
+  conversation back or close it. Every reply is marked `ai_generated` in the inbox. Errors hand off to staff with
+  the provider's message — no reply is ever invented.
+- **Secrets.** The API key is encrypted with AES-256-GCM (associated data `ai.api_key`), never returned or logged.
+- **Permissions.** `ai.view` (conversations), `ai.console` (tests, resume, close), `ai.configure` (settings). Audit
+  actions: `ai.settings_updated`, `ai.tested`, `ai.conversation_started`, `ai.appointment_booked`,
+  `ai.appointment_cancelled`, `ai.handed_off`, `ai.resumed`, `ai.transcribed` (no message content in the audit log).
 
 ## Transport and headers
 
@@ -116,7 +151,8 @@ patient data.
 - [ ] Daily encrypted backups copied off-site; a restore test performed
 - [ ] Staff accounts personal (no shared logins); least-privilege roles; leavers deactivated promptly
 - [ ] OS and Node.js security updates applied
-- [ ] ANPDP formalities completed by the clinic
+- [ ] ANPDP formalities completed by the clinic (including WhatsApp and AI processors if enabled)
+- [ ] AI receptionist: project API key with a spending limit; provider data retention reviewed
 
 ## Known limitations (Phase 1)
 

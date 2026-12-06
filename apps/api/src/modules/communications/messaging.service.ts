@@ -44,6 +44,17 @@ export const contactPhone = (p: { phone: string | null; guardianPhone: string | 
 
 const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
 
+/** A stored inbound WhatsApp message, passed to the AI receptionist when it is enabled. */
+export interface InboundEvent {
+  messageId: string;
+  phone: string;
+  patientId: string | null;
+  /** Text content; null for media. */
+  text: string | null;
+  audio: { mediaId: string; mimeType: string } | null;
+}
+export type InboundHandler = (event: InboundEvent) => Promise<void>;
+
 export interface ProcessResult {
   sent: number;
   failed: number;
@@ -66,6 +77,7 @@ interface WebhookPayload {
           text?: { body?: string };
           button?: { text?: string };
           interactive?: { button_reply?: { title?: string }; list_reply?: { title?: string } };
+          audio?: { id?: string; mime_type?: string; voice?: boolean };
         }[];
         statuses?: { id?: string; status?: string; timestamp?: string; errors?: { code?: number; title?: string; message?: string; error_data?: { details?: string } }[] }[];
       };
@@ -85,6 +97,8 @@ type WebhookMessage = NonNullable<WebhookValue['messages']>[number];
 export class MessagingService {
   private readonly logger = new Logger(MessagingService.name);
   private running: Promise<ProcessResult> | null = null;
+  private inboundHandler: InboundHandler | null = null;
+  private readonly inboundTasks = new Set<Promise<void>>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -462,14 +476,26 @@ export class MessagingService {
     return true;
   }
 
+  /** Registered by the AI module (avoids a circular module dependency). */
+  setInboundHandler(handler: InboundHandler | null): void {
+    this.inboundHandler = handler;
+  }
+
+  /** Resolves when inbound messages handed to the AI receptionist have been processed (tests, shutdown). */
+  async drainInbound(): Promise<void> {
+    while (this.inboundTasks.size) await Promise.allSettled([...this.inboundTasks]);
+  }
+
   private async storeInbound(msg: WebhookMessage): Promise<boolean> {
     if (!msg.id || !msg.from || !/^\d{8,15}$/.test(msg.from)) return false;
     const phone = `+${msg.from}`;
-    // Media is not downloaded: only a label is stored.
-    const body = msg.text?.body ?? msg.button?.text ?? msg.interactive?.button_reply?.title ?? msg.interactive?.list_reply?.title ?? `[${msg.type ?? 'message'}]`;
+    // Media is not stored: only a label (voice notes may be transcribed by the AI receptionist).
+    const text = msg.text?.body ?? msg.button?.text ?? msg.interactive?.button_reply?.title ?? msg.interactive?.list_reply?.title ?? null;
+    const body = text ?? `[${msg.type ?? 'message'}]`;
     const patient = await this.matchPatient(phone);
+    let stored: MessageRow;
     try {
-      await this.prisma.message.create({
+      stored = await this.prisma.message.create({
         data: {
           patientId: patient?.id ?? null,
           channel: 'WHATSAPP',
@@ -492,6 +518,49 @@ export class MessagingService {
       { name: patient ? `${patient.lastName} ${patient.firstName}` : phone },
       patient ? `/communications?patient=${patient.id}` : `/communications?phone=${encodeURIComponent(phone)}`,
     );
+    if (this.inboundHandler) {
+      const event: InboundEvent = {
+        messageId: stored.id,
+        phone,
+        patientId: patient?.id ?? null,
+        text: text ? text.slice(0, 4096) : null,
+        audio: msg.type === 'audio' && msg.audio?.id ? { mediaId: msg.audio.id, mimeType: msg.audio.mime_type ?? 'audio/ogg' } : null,
+      };
+      // Not awaited: the webhook must answer Meta quickly; the reply is sent when ready.
+      const task = this.inboundHandler(event)
+        .catch((e: Error) => this.logger.error(`AI receptionist failed for message ${stored.id}: ${e.message}`))
+        .finally(() => this.inboundTasks.delete(task));
+      this.inboundTasks.add(task);
+    }
     return true;
+  }
+
+  // ── AI receptionist support ──
+
+  /** Has a staff member written to this number since `since`? */
+  async staffRepliedSince(phone: string, since: Date): Promise<boolean> {
+    const n = await this.prisma.message.count({ where: { phone, direction: 'OUTBOUND', createdById: { not: null }, createdAt: { gte: since }, status: { notIn: ['FAILED', 'CANCELLED'] } } });
+    return n > 0;
+  }
+
+  /** Free-form reply written by the AI receptionist, sent at once (24-hour window rules apply). */
+  async sendAiText(phone: string, patientId: string | null, body: string): Promise<MessageRow | null> {
+    const active = await this.settings.active();
+    if (!active || !(await this.windowClosesAt(phone))) return null;
+    const message = await this.prisma.message.create({
+      data: { patientId, channel: 'WHATSAPP', direction: 'OUTBOUND', status: 'QUEUED', phone, body: body.slice(0, 4096), aiGenerated: true },
+    });
+    return this.sendImmediately(message, active);
+  }
+
+  async downloadMedia(mediaId: string, maxBytes: number) {
+    const active = await this.settings.active();
+    if (!active) return { ok: false as const, message: 'WhatsApp is not enabled' };
+    return this.client.downloadMedia(active.credentials, mediaId, maxBytes);
+  }
+
+  /** Records the transcription of a voice note next to its label. */
+  async setInboundTranscript(messageId: string, transcript: string): Promise<void> {
+    await this.prisma.message.update({ where: { id: messageId }, data: { body: `[audio] ${transcript}`.slice(0, 4096) } });
   }
 }

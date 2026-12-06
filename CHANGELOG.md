@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] — 2026-12-06 — Phase 4: AI receptionist
+
+### Added
+- Migration `20261206102711_phase4_ai_receptionist`: `ai_config` (single row), `ai_conversations`, `ai_messages`; `messages.ai_generated`; notification types `AI_HANDOFF` and `AI_BOOKED`.
+- OpenAI-compatible client (`OPENAI_BASE_URL`, `AI_REQUEST_TIMEOUT`, `AI_MAX_AUDIO_MB`): chat completions with tools and `store: false`, model check for the connection test, audio transcription. Provider errors returned verbatim.
+- Administration › Réceptionniste IA: API key (AES-256-GCM, never returned), chat and transcription models, assistant name, practical information, switches (WhatsApp auto-reply, voice notes, booking, cancellation), limits, mandatory data-processing acknowledgement, connection test, data-protection summary.
+- Receptionist engine: multilingual system prompt (FR, AR, Darija, EN) without medical advice, pseudonymised history, tool loop (max. 5 rounds) with `list_services`, `find_available_slots`, `list_upcoming_appointments`, `book_appointment`, `cancel_appointment`, `transfer_to_staff`, all executed and validated by the API. Full transcript and token usage stored locally.
+- Availability calculator (opening hours, practitioner and patient conflicts, 1-hour lead time, 14-day window) and assistant bookings/cancellations through `AppointmentsService` (same locks and conflict checks), followed by the usual WhatsApp confirmation.
+- WhatsApp auto-reply: per-number ordered processing, silence for 12 h after a staff reply, conversations resumed within 24 h, hand-off on provider error, unsent reply or limit; voice notes downloaded from the Graph API, transcribed, then answered (audio not stored).
+- Console `/ai-receptionist`: conversations filtered by channel and status, transcripts with tool steps, test as an unknown caller or as a patient, microphone dictation (`Permissions-Policy: microphone=(self)`), resume and close. AI replies marked in the communications inbox and counted as replies.
+- Notifications for hand-offs and AI bookings; dashboard section (conversations, replies, bookings, hand-offs).
+- 3 permissions: `ai.view`, `ai.console`, `ai.configure`, granted to the matching system roles on upgrade. 8 audit actions (`ai.*`).
+- Tests: pseudonymisation and settings schema unit tests, availability unit tests, 21 end-to-end tests against a local fake OpenAI/Graph server (settings and secrets, connection test, pseudonymisation of the request, tool-based booking and refusals, cancellation, hand-off and resume, provider errors, limits, transcription upload, WhatsApp auto-reply, voice notes, staff silence, permissions, dashboard).
+
+### Changed
+- `AppError` exposes its `code`. The `api()` web helper accepts `FormData`.
+- The dashboard module list marks the AI receptionist as available.
+
 ## [0.3.0] — 2026-12-06 — Phase 3: WhatsApp, notifications and communication history
 
 ### Added

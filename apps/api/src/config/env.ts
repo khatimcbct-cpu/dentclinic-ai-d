@@ -25,6 +25,12 @@ export const envSchema = z
     WHATSAPP_GRAPH_URL: z.url().default('https://graph.facebook.com/v23.0'),
     /** Background sender for queued WhatsApp messages and reminders (disable to run it elsewhere). */
     MESSAGING_WORKER: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+    /** OpenAI-compatible API base URL (chat completions, models, audio transcriptions). */
+    OPENAI_BASE_URL: z.url().default('https://api.openai.com/v1'),
+    /** Timeout for one AI provider request, in seconds. */
+    AI_REQUEST_TIMEOUT: z.coerce.number().int().min(5).max(120).default(30),
+    /** Largest voice note accepted for transcription, in megabytes. */
+    AI_MAX_AUDIO_MB: z.coerce.number().int().min(1).max(25).default(10),
   })
   .superRefine((env, ctx) => {
     if (env.APP_ENCRYPTION_KEY) {

@@ -9,7 +9,10 @@ import { ERROR_CODES, type ErrorCode } from '@dentclinic/shared';
 export class AppError extends HttpException {
   constructor(status: HttpStatus, code: ErrorCode | string, message: string, issues?: { path: string; message: string }[]) {
     super({ statusCode: status, code, message, ...(issues ? { issues } : {}) }, status);
+    this.code = code;
   }
+
+  readonly code: string;
 }
 
 export const Errors = {

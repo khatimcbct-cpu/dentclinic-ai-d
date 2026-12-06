@@ -23,6 +23,7 @@ export const toMessageDto = (m: MessageWithAuthor): MessageDto => ({
   body: m.body,
   errorMessage: m.errorMessage,
   createdBy: m.createdBy ? `${m.createdBy.firstName} ${m.createdBy.lastName}` : null,
+  aiGenerated: m.aiGenerated,
   scheduledAt: m.scheduledAt.toISOString(),
   sentAt: m.sentAt?.toISOString() ?? null,
   deliveredAt: m.deliveredAt?.toISOString() ?? null,
@@ -67,9 +68,9 @@ export class CommunicationsService {
         const scope = keyWhere(r.k);
         const [last, lastOutbound, patient] = await Promise.all([
           this.prisma.message.findFirst({ where: scope, orderBy: { createdAt: 'desc' } }),
-          // A reply is a message a staff member actually sent (automatic reminders and failed sends do not count).
+          // A reply is a message a staff member or the AI receptionist actually sent (automatic reminders and failed sends do not count).
           this.prisma.message.findFirst({
-            where: { ...scope, direction: 'OUTBOUND', createdById: { not: null }, status: { notIn: ['FAILED', 'CANCELLED'] } },
+            where: { ...scope, direction: 'OUTBOUND', OR: [{ createdById: { not: null } }, { aiGenerated: true }], status: { notIn: ['FAILED', 'CANCELLED'] } },
             orderBy: { createdAt: 'desc' },
             select: { createdAt: true },
           }),

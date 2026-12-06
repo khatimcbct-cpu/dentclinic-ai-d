@@ -150,17 +150,18 @@ model User {
   updatedAt          DateTime  @updatedAt @map("updated_at")
   deletedAt          DateTime? @map("deleted_at")
 
-  createdBy           User?          @relation("UserCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  createdUsers        User[]         @relation("UserCreatedBy")
+  createdBy           User?            @relation("UserCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdUsers        User[]           @relation("UserCreatedBy")
   roles               UserRole[]
   branches            UserBranch[]
   sessions            Session[]
   auditLogs           AuditLog[]
   practitioner        Practitioner?
-  createdPatients     Patient[]      @relation("PatientCreatedBy")
-  createdAppointments Appointment[]  @relation("AppointmentCreatedBy")
-  createdMessages     Message[]      @relation("MessageCreatedBy")
+  createdPatients     Patient[]        @relation("PatientCreatedBy")
+  createdAppointments Appointment[]    @relation("AppointmentCreatedBy")
+  createdMessages     Message[]        @relation("MessageCreatedBy")
   notifications       Notification[]
+  aiConversations     AiConversation[] @relation("AiConversationCreatedBy")
 
   @@index([isActive, deletedAt])
   @@index([lastName, firstName])
@@ -346,11 +347,12 @@ model Patient {
   createdAt         DateTime       @default(now()) @map("created_at")
   updatedAt         DateTime       @updatedAt @map("updated_at")
 
-  wilaya        Wilaya?       @relation(fields: [wilayaCode], references: [code], onDelete: Restrict, onUpdate: Cascade)
-  primaryBranch Branch?       @relation(fields: [primaryBranchId], references: [id], onDelete: SetNull)
-  createdBy     User?         @relation("PatientCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  appointments  Appointment[]
-  messages      Message[]
+  wilaya          Wilaya?          @relation(fields: [wilayaCode], references: [code], onDelete: Restrict, onUpdate: Cascade)
+  primaryBranch   Branch?          @relation(fields: [primaryBranchId], references: [id], onDelete: SetNull)
+  createdBy       User?            @relation("PatientCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  aiConversations AiConversation[]
+  appointments    Appointment[]
+  messages        Message[]
 
   @@index([lastName, firstName])
   @@index([phone])
@@ -541,6 +543,8 @@ enum MessageStatus {
 enum NotificationType {
   MESSAGE_RECEIVED
   MESSAGE_FAILED
+  AI_HANDOFF
+  AI_BOOKED
 }
 
 /// WhatsApp Business Platform (Cloud API) configuration. Single row (id = 1).
@@ -613,6 +617,8 @@ model Message {
   readAt            DateTime?        @map("read_at")
   failedAt          DateTime?        @map("failed_at")
   createdById       String?          @map("created_by_id") @db.Char(36)
+  /// Written by the AI receptionist (no human author).
+  aiGenerated       Boolean          @default(false) @map("ai_generated")
   createdAt         DateTime         @default(now()) @map("created_at")
   updatedAt         DateTime         @updatedAt @map("updated_at")
 
@@ -642,4 +648,97 @@ model Notification {
 
   @@index([userId, readAt, createdAt])
   @@map("notifications")
+}
+
+// ─── Phase 4: AI receptionist ───────────────────────────────────────────────
+
+/// AI receptionist configuration (single row, id = 1).
+model AiConfig {
+  id                        Int       @id @default(1)
+  enabled                   Boolean   @default(false)
+  /// OpenAI API key, encrypted with APP_ENCRYPTION_KEY.
+  apiKeyEnc                 String?   @map("api_key_enc") @db.Text
+  model                     String?   @db.VarChar(100)
+  transcriptionModel        String?   @map("transcription_model") @db.VarChar(100)
+  assistantName             String?   @map("assistant_name") @db.VarChar(60)
+  /// Practical information entered by the clinic (services, prices, access…), sent in the prompt.
+  clinicInstructions        String?   @map("clinic_instructions") @db.Text
+  whatsappAutoReply         Boolean   @default(false) @map("whatsapp_auto_reply")
+  transcribeVoiceNotes      Boolean   @default(false) @map("transcribe_voice_notes")
+  allowBooking              Boolean   @default(true) @map("allow_booking")
+  allowCancellation         Boolean   @default(false) @map("allow_cancellation")
+  maxRepliesPerConversation Int       @default(20) @map("max_replies_per_conversation") @db.SmallInt
+  dailyReplyLimit           Int       @default(300) @map("daily_reply_limit")
+  /// When and by whom the data-processing notice was acknowledged (required to enable).
+  acknowledgedAt            DateTime? @map("acknowledged_at")
+  acknowledgedById          String?   @map("acknowledged_by_id") @db.Char(36)
+  lastTestAt                DateTime? @map("last_test_at")
+  lastTestOk                Boolean?  @map("last_test_ok")
+  lastTestMessage           String?   @map("last_test_message") @db.VarChar(255)
+  updatedAt                 DateTime  @updatedAt @map("updated_at")
+
+  @@map("ai_config")
+}
+
+enum AiChannel {
+  WHATSAPP
+  CONSOLE
+}
+
+enum AiConversationStatus {
+  ACTIVE
+  HANDED_OFF
+  CLOSED
+}
+
+enum AiMessageRole {
+  USER
+  ASSISTANT
+  TOOL
+}
+
+model AiConversation {
+  id               String               @id @default(uuid(7)) @db.Char(36)
+  channel          AiChannel
+  status           AiConversationStatus @default(ACTIVE)
+  patientId        String?              @map("patient_id") @db.Char(36)
+  phone            String?              @db.VarChar(20)
+  handoffReason    String?              @map("handoff_reason") @db.VarChar(500)
+  replies          Int                  @default(0) @db.SmallInt
+  promptTokens     Int                  @default(0) @map("prompt_tokens")
+  completionTokens Int                  @default(0) @map("completion_tokens")
+  /// Console tests: the staff member who ran them.
+  createdById      String?              @map("created_by_id") @db.Char(36)
+  lastActivityAt   DateTime             @default(now()) @map("last_activity_at")
+  createdAt        DateTime             @default(now()) @map("created_at")
+
+  patient   Patient?    @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  createdBy User?       @relation("AiConversationCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  messages  AiMessage[]
+
+  @@index([phone, lastActivityAt])
+  @@index([status, lastActivityAt])
+  @@index([channel, createdAt])
+  @@map("ai_conversations")
+}
+
+/// Local transcript (unredacted). What was sent to the provider is the pseudonymised version.
+model AiMessage {
+  id               String        @id @default(uuid(7)) @db.Char(36)
+  conversationId   String        @map("conversation_id") @db.Char(36)
+  role             AiMessageRole
+  content          String        @db.Text
+  toolName         String?       @map("tool_name") @db.VarChar(60)
+  toolCallId       String?       @map("tool_call_id") @db.VarChar(100)
+  toolArgs         Json?         @map("tool_args")
+  /// Assistant turns: the tool calls requested by the model.
+  toolCalls        Json?         @map("tool_calls")
+  promptTokens     Int?          @map("prompt_tokens")
+  completionTokens Int?          @map("completion_tokens")
+  createdAt        DateTime      @default(now()) @map("created_at")
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("ai_messages")
 }

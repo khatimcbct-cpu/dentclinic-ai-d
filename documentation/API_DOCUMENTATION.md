@@ -104,6 +104,35 @@ validates with.
 | `GET /notifications?unreadOnly` | authenticated | The user's 30 latest notifications and the unread count |
 | `POST /notifications/:id/read`, `POST /notifications/read-all` | authenticated | Mark as read |
 
+## Endpoints (Phase 4)
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /ai/status` | `ai.view` | `{ enabled, transcription }` |
+| `GET /ai/settings` | `ai.configure` | Receptionist configuration. The key is never returned (`hasApiKey`); includes `repliesToday`, `whatsappEnabled`, `encryptionAvailable`, acknowledgement and last test |
+| `PUT /ai/settings` | `ai.configure` | `{ enabled, apiKey?, model, transcriptionModel, assistantName, clinicInstructions, whatsappAutoReply, transcribeVoiceNotes, allowBooking, allowCancellation, maxRepliesPerConversation (5–100), dailyReplyLimit (10–5000), acknowledgeDataProcessing }`. Empty `apiKey` keeps the stored key. Enabling requires the key, the model, `APP_ENCRYPTION_KEY` (`400 errors.aiNotConfigured` with `issues`) and the acknowledgement (`400 errors.aiAcknowledgementRequired`). Voice-note transcription requires a transcription model |
+| `POST /ai/settings/test` | `ai.configure` | Calls `GET /models/{model}` (and the transcription model) with the stored key; nothing is generated. Returns `{ ok, message, modelAvailable, transcriptionModelAvailable }`, `message` being the provider's error text |
+| `GET /ai/conversations?channel&status&page&pageSize` | `ai.view` | Conversations, most recent activity first, with the last message |
+| `GET /ai/conversations/:id` | `ai.view` | Conversation with its full transcript (user, assistant and tool steps) |
+| `POST /ai/conversations/:id/resume` | `ai.console` | Hands a `HANDED_OFF` conversation back to the assistant (reply counter reset) |
+| `POST /ai/conversations/:id/close` | `ai.console` | Closes a conversation: the assistant no longer answers in it |
+| `POST /ai/console` | `ai.console` | `{ patientId? }`. Starts a test conversation, as an unknown caller or as a registered patient. **Actions are real** (bookings and cancellations go to the calendar); nothing is sent on WhatsApp |
+| `POST /ai/console/:id/messages` | `ai.console` | `{ text }` (1–2000). Returns `{ conversation, reply }`. Errors: `409 errors.aiDisabled`, `409 errors.aiConversationClosed`, `429 errors.aiLimitReached`, `502 errors.aiProviderError` (provider message in `message`); the patient message is stored in every case |
+| `POST /ai/console/transcribe` | `ai.console` | `multipart/form-data` with `audio` (webm, ogg, mp3, m4a, wav, aac, amr; ≤ `AI_MAX_AUDIO_MB`). Returns `{ text }`; the audio is not stored |
+
+### Assistant tools
+
+The model can only request these tools; the API validates and executes them:
+
+| Tool | Available | Effect |
+|---|---|---|
+| `list_services` | always | Active branches, practitioners and appointment types |
+| `find_available_slots` | always | Up to 8 free slots in the next 14 days: inside opening hours, ≥ 1 h ahead, no practitioner or patient conflict |
+| `list_upcoming_appointments` | known patient | The patient's scheduled or confirmed future appointments |
+| `book_appointment` | known patient + booking allowed | Re-checks the slot, then books through the same service as staff (row locks, conflict checks), source `AI_RECEPTIONIST` |
+| `cancel_appointment` | known patient + cancellation allowed | Cancels one of the patient's own future appointments |
+| `transfer_to_staff` | always | Status `HANDED_OFF`, `AI_HANDOFF` notification to users with `ai.view` |
+
 ### WhatsApp webhook
 
 `/api/v1/webhooks/whatsapp` is called by Meta, not by the browser. It is public, excluded from Swagger and from

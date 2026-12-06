@@ -70,6 +70,26 @@ export class WhatsappClient {
     }
   }
 
+  /**
+   * Downloads an inbound media file (voice note): Graph returns a short-lived URL that must be
+   * fetched with the same token. Files larger than `maxBytes` are refused.
+   */
+  async downloadMedia(creds: WhatsappCredentials, mediaId: string, maxBytes: number): Promise<{ ok: true; data: Buffer; mimeType: string } | { ok: false; message: string }> {
+    try {
+      const metaRes = await fetch(`${this.baseUrl}/${encodeURIComponent(mediaId)}`, { headers: { Authorization: `Bearer ${creds.accessToken}` }, signal: AbortSignal.timeout(15_000) });
+      const meta = (await metaRes.json().catch(() => ({}))) as { url?: string; mime_type?: string; file_size?: number; error?: { message?: string } };
+      if (!metaRes.ok || !meta.url) return { ok: false, message: meta.error?.message ?? `HTTP ${metaRes.status}` };
+      if (meta.file_size && meta.file_size > maxBytes) return { ok: false, message: 'Media file too large' };
+      const fileRes = await fetch(meta.url, { headers: { Authorization: `Bearer ${creds.accessToken}` }, signal: AbortSignal.timeout(30_000) });
+      if (!fileRes.ok) return { ok: false, message: `HTTP ${fileRes.status}` };
+      const data = Buffer.from(await fileRes.arrayBuffer());
+      if (data.length > maxBytes) return { ok: false, message: 'Media file too large' };
+      return { ok: true, data, mimeType: meta.mime_type ?? fileRes.headers.get('content-type') ?? 'application/octet-stream' };
+    } catch (e) {
+      return { ok: false, message: networkMessage(e) };
+    }
+  }
+
   private async send(creds: WhatsappCredentials, payload: Record<string, unknown>): Promise<SendResult> {
     let res: Response;
     try {
