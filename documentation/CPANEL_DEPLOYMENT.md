@@ -31,8 +31,8 @@ git clone <repository> dentclinic-ai-dz && cd dentclinic-ai-dz
 infrastructure/scripts/build-release.sh
 ```
 
-The script produces `release/dentclinic-<version>.tar.gz` (about 200 MB), containing `api/`, `web/`, `cpanel/`,
-`migrator/`, `install.sh`, `migrate.sh`, `LISEZ-MOI-CPANEL.txt`, `.env.example` and `infrastructure/`. It needs no pnpm and no build step on the server.
+The script produces `release/dentclinic-<version>.tar.gz` (about 25 MB), containing `api/` (with `api/migrations/`), `web/`, `cpanel/`,
+`install.sh`, `migrate.sh`, `LISEZ-MOI-CPANEL.txt`, `.env.example` and `infrastructure/`. It needs no pnpm and no build step on the server.
 
 ## 3. Create the database
 

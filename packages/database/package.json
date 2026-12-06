@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/src/index.d.ts",
       "default": "./dist/src/index.js"
+    },
+    "./migrate": {
+      "types": "./dist/src/migrate.d.ts",
+      "default": "./dist/src/migrate.js"
     }
   },
   "scripts": {
@@ -23,7 +27,8 @@
   "dependencies": {
     "@dentclinic/shared": "workspace:*",
     "@prisma/adapter-mariadb": "7.10.1",
-    "@prisma/client": "7.10.1"
+    "@prisma/client": "7.10.1",
+    "mariadb": "3.5.4"
   },
   "devDependencies": {
     "dotenv": "^17.2.3",

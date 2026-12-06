@@ -11,6 +11,12 @@ All notable changes to this project are documented here. Versions follow [Semant
 - `LISEZ-MOI-CPANEL.txt`: a short French cPanel guide included in the package.
 
 ### Changed
+- The release package drops from about 163 MB to about 24 MB.
+  - A built-in migration runner (`api/dist/cli/migrate.js`, used by `migrate.sh`) replaces the bundled
+    Prisma CLI (~370 MB). It uses the same `_prisma_migrations` table, checksums and advisory lock, so a
+    database it migrates is seen as up to date by the Prisma CLI. The schema is identical to one built by
+    `prisma migrate deploy`.
+  - Unused query compilers for other databases, source maps, TypeScript and the musl sharp build are pruned.
 - `migrate.sh` honours `NODE_BIN`, so it works without activating the cPanel Node.js environment.
 
 ## [0.4.0] — 2026-12-06 — Phase 4: AI receptionist

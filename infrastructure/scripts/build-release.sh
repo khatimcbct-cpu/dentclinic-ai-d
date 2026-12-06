@@ -9,7 +9,7 @@
 #   api/        NestJS API: dist + flat production node_modules
 #   web/        Next.js standalone server (apps/web/server.js) + static assets
 #   cpanel/     Passenger startup files (cpanel/api/app.cjs, cpanel/web/app.cjs)
-#   migrator/   Prisma CLI + migrations (used by migrate.sh; can be deleted after migrating)
+#   api/migrations  SQL migrations, applied by migrate.sh (api/dist/cli/migrate.js)
 #   infrastructure/  backup, restore, Nginx and systemd files
 #   install.sh  guided installer (writes .env, runs migrations, prints the cPanel values)
 #   migrate.sh  .env.example  LISEZ-MOI-CPANEL.txt
@@ -39,9 +39,21 @@ mkdir -p "$OUT/web/apps/web/.next"
 cp -r apps/web/.next/static "$OUT/web/apps/web/.next/static"
 cp -r apps/web/public "$OUT/web/apps/web/public"
 
-echo "→ migrator"
-pnpm --filter @dentclinic/database deploy --legacy --config.node-linker=hoisted "$OUT/migrator"
-rm -rf "$OUT/migrator/src" "$OUT/migrator"/tsconfig*.json
+echo "→ migrations"
+# Applied by api/dist/cli/migrate.js (same _prisma_migrations table and checksums as the Prisma CLI,
+# which is not shipped: it and its engines weigh ~370 MB).
+cp -r packages/database/prisma/migrations "$OUT/api/migrations"
+rm -f "$OUT/api/migrations/migration_lock.toml"
+
+echo "→ prune"
+# Only the MySQL query compiler is used (see packages/database/generated/prisma/internal/class.ts).
+find "$OUT/api/node_modules/@prisma/client/runtime" -maxdepth 1 -type f \
+  \( -name 'query_compiler_*' -o -name 'wasm-compiler-edge*' \) ! -name 'query_compiler_fast_bg.mysql.*' -delete
+# Type definitions and the TypeScript compiler are not needed at run time; neither are source maps.
+rm -rf "$OUT/api/node_modules/typescript" "$OUT/api/node_modules/@types"
+find "$OUT/api" "$OUT/web" -name '*.map' -type f -delete
+# cPanel and VPS hosts use glibc: drop the musl (Alpine) build of sharp's libvips.
+rm -rf "$OUT/web/node_modules/.pnpm/"@img+sharp-libvips-linuxmusl-* "$OUT/web/node_modules/.pnpm/"@img+sharp-linuxmusl-*
 
 mkdir -p "$OUT/cpanel/api" "$OUT/cpanel/web" "$OUT/infrastructure"
 cp infrastructure/cpanel/api-app.cjs "$OUT/cpanel/api/app.cjs"
@@ -54,5 +66,5 @@ chmod +x "$OUT/migrate.sh" "$OUT/install.sh"
 cp .env.example "$OUT/.env.example"
 cp README.md CHANGELOG.md "$OUT/"
 
-tar -C "$REPO/release" -czf "$REPO/release/dentclinic-$VERSION.tar.gz" "dentclinic-$VERSION"
+tar -C "$REPO/release" -cf - "dentclinic-$VERSION" | gzip -9 > "$REPO/release/dentclinic-$VERSION.tar.gz"
 echo "Release ready: release/dentclinic-$VERSION.tar.gz"

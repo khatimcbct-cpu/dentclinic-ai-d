@@ -90,6 +90,14 @@ Commands:
 
 ```bash
 pnpm db:migrate        # apply pending migrations (production-safe: prisma migrate deploy)
+```
+
+Release packages do not include the Prisma CLI. `migrate.sh` runs `api/dist/cli/migrate.js`
+(`packages/database/src/migrate.ts`), which applies the same SQL files and records them in the same
+`_prisma_migrations` table, with the same SHA-256 checksums and `prisma_migrate` lock. The two tools are
+interchangeable on one database.
+
+```bash
 pnpm db:status         # list applied / pending migrations
 pnpm db:migrate:dev    # development only: create a new migration from schema changes (needs SHADOW_DATABASE_URL)
 pnpm db:generate       # regenerate the Prisma client
