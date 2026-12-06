@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { AppointmentDto } from './appointments.js';
 import { idSchema, isoDateSchema } from './common.js';
 
 export const dashboardQuerySchema = z
@@ -33,6 +34,20 @@ export interface DashboardSummary {
   loginActivity: { date: string; success: number; failed: number }[];
   /** null when the user lacks `audit.view`. */
   recentActivity: { id: string; action: string; actorName: string | null; createdAt: string }[] | null;
+  /** null when the user lacks `patients.view`. */
+  patients: { active: number; newInRange: number } | null;
+  /** null when the user lacks `appointments.view`. Scoped to the user's branches (or the selected one). */
+  appointments: {
+    today: number;
+    todayRemaining: number;
+    inRange: number;
+    completed: number;
+    noShows: number;
+    cancelled: number;
+    perDay: { date: string; booked: number; completed: number }[];
+    /** Next appointments of the day (not yet completed). */
+    agenda: AppointmentDto[];
+  } | null;
   setupChecklist: { key: string; done: boolean }[];
   modules: DashboardModuleStatus[];
 }

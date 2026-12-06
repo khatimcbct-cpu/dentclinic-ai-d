@@ -57,6 +57,29 @@ export const PERMISSION_DEFINITIONS = define([
     defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'DENTIST', 'ACCOUNTANT', 'MARKETING_MANAGER', 'BRANCH_MANAGER'],
   },
   { key: 'branches.manage', module: 'branches', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
+  // Patients (personal data: sensitive)
+  {
+    key: 'patients.view',
+    module: 'patients',
+    sensitive: true,
+    defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'DENTIST', 'ACCOUNTANT', 'BRANCH_MANAGER'],
+  },
+  { key: 'patients.create', module: 'patients', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'DENTIST', 'BRANCH_MANAGER'] },
+  { key: 'patients.update', module: 'patients', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'DENTIST', 'BRANCH_MANAGER'] },
+  { key: 'patients.archive', module: 'patients', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'BRANCH_MANAGER'] },
+  // Practitioners
+  {
+    key: 'practitioners.view',
+    module: 'practitioners',
+    sensitive: false,
+    defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'DENTIST', 'ACCOUNTANT', 'BRANCH_MANAGER'],
+  },
+  { key: 'practitioners.manage', module: 'practitioners', sensitive: false, defaultRoles: ['CLINIC_ADMIN'] },
+  // Appointments
+  { key: 'appointments.view', module: 'appointments', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'DENTIST', 'BRANCH_MANAGER'] },
+  { key: 'appointments.create', module: 'appointments', sensitive: false, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'DENTIST', 'BRANCH_MANAGER'] },
+  { key: 'appointments.update', module: 'appointments', sensitive: false, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'DENTIST', 'BRANCH_MANAGER'] },
+  { key: 'appointments.cancel', module: 'appointments', sensitive: false, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'DENTIST', 'BRANCH_MANAGER'] },
   // Audit
   { key: 'audit.view', module: 'audit', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
 ]);

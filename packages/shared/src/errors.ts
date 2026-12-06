@@ -26,6 +26,16 @@ export const ERROR_CODES = {
   superAdminOnly: 'errors.superAdminOnly',
   currentPasswordWrong: 'errors.currentPasswordWrong',
   mainBranchLocked: 'errors.mainBranchLocked',
+  patientArchived: 'errors.patientArchived',
+  practitionerUnavailable: 'errors.practitionerUnavailable',
+  practitionerUserTaken: 'errors.practitionerUserTaken',
+  practitionerHasAppointments: 'errors.practitionerHasAppointments',
+  roomNameTaken: 'errors.roomNameTaken',
+  roomBranchMismatch: 'errors.roomBranchMismatch',
+  typeNameTaken: 'errors.typeNameTaken',
+  appointmentConflict: 'errors.appointmentConflict',
+  invalidStatusTransition: 'errors.invalidStatusTransition',
+  appointmentLocked: 'errors.appointmentLocked',
   internal: 'errors.internal',
 } as const;
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

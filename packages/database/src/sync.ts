@@ -18,6 +18,9 @@ export const SYSTEM_ROLE_NAMES: Record<SystemRoleKey, string> = {
   BRANCH_MANAGER: 'Responsable de cabinet',
 };
 
+/** Sequence counters used for human-readable numbers. */
+export const SEQUENCE_NAMES = ['patient'] as const;
+
 export interface SyncResult {
   permissionsCreated: string[];
   rolesCreated: string[];
@@ -27,7 +30,8 @@ export interface SyncResult {
  * Idempotently synchronises reference data from code into the database:
  *  - wilayas,
  *  - the permission catalogue,
- *  - system roles.
+ *  - system roles,
+ *  - sequence counters (created at 0 if missing, never reset).
  *
  * Default role permissions are granted only for permissions that did not exist
  * before (or roles created now), so a clinic's customisations are preserved.
@@ -71,6 +75,10 @@ export async function syncReferenceData(prisma: PrismaClient): Promise<SyncResul
           skipDuplicates: true,
         });
       }
+    }
+
+    for (const name of SEQUENCE_NAMES) {
+      await tx.sequence.upsert({ where: { name }, create: { name, value: 0 }, update: {} });
     }
 
     return { permissionsCreated, rolesCreated };

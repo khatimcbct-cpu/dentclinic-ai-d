@@ -9,6 +9,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuditAction } from '../audit/audit.service.js';
 import { SessionService } from '../auth/session.service.js';
 import { BranchesService } from '../branches/branches.service.js';
+import { appointmentInclude, toAppointmentDto } from '../appointments/appointments.service.js';
 
 type Query = z.output<typeof dashboardQuerySchema>;
 const MAX_RANGE_DAYS = 366;
@@ -18,8 +19,8 @@ const MAX_RANGE_DAYS = 366;
  * until they are implemented, so the dashboard never displays invented numbers.
  */
 const MODULES: DashboardModuleStatus[] = [
-  { module: 'patients', available: false, phase: 2 },
-  { module: 'appointments', available: false, phase: 2 },
+  { module: 'patients', available: true, phase: 2 },
+  { module: 'appointments', available: true, phase: 2 },
   { module: 'whatsapp', available: false, phase: 3 },
   { module: 'aiReceptionist', available: false, phase: 4 },
   { module: 'telephony', available: false, phase: 5 },
@@ -92,7 +93,72 @@ export class DashboardService {
       }));
     }
 
+    const patients =
+      auth.isSuperAdmin || auth.permissions.has('patients.view')
+        ? {
+            active: await this.prisma.patient.count({ where: { archivedAt: null } }),
+            newInRange: await this.prisma.patient.count({ where: { createdAt: { gte: from, lt: to } } }),
+          }
+        : null;
+
+    let appointments: DashboardSummary['appointments'] = null;
+    if (auth.isSuperAdmin || auth.permissions.has('appointments.view')) {
+      const scope: Prisma.AppointmentWhereInput = q.branchId
+        ? { branchId: q.branchId }
+        : auth.isSuperAdmin || auth.user.allBranches
+          ? {}
+          : { branchId: { in: auth.branchIds } };
+      const now = new Date();
+      const today = localIsoDate(now, tz);
+      const todayRange = { gte: startOfLocalDay(today, tz), lt: endOfLocalDayExclusive(today, tz) };
+      const active = { not: 'CANCELLED' as const };
+      const [todayCount, remaining, rangeRows, agendaRows] = await Promise.all([
+        this.prisma.appointment.count({ where: { ...scope, startAt: todayRange, status: active } }),
+        this.prisma.appointment.count({ where: { ...scope, startAt: todayRange, status: { in: ['SCHEDULED', 'CONFIRMED', 'ARRIVED', 'IN_PROGRESS'] } } }),
+        this.prisma.appointment.findMany({
+          where: { ...scope, startAt: { gte: from, lt: to } },
+          select: { startAt: true, status: true },
+          take: 50_000,
+        }),
+        this.prisma.appointment.findMany({
+          where: { ...scope, startAt: todayRange, endAt: { gt: now }, status: { in: ['SCHEDULED', 'CONFIRMED', 'ARRIVED', 'IN_PROGRESS'] } },
+          include: appointmentInclude,
+          orderBy: { startAt: 'asc' },
+          take: 6,
+        }),
+      ]);
+      const apptDays = new Map(days.map((d) => [d, { date: d, booked: 0, completed: 0 }]));
+      let completed = 0;
+      let noShows = 0;
+      let cancelled = 0;
+      for (const r of rangeRows) {
+        if (r.status === 'CANCELLED') {
+          cancelled++;
+          continue;
+        }
+        const bucket = apptDays.get(localIsoDate(r.startAt, tz));
+        if (bucket) bucket.booked++;
+        if (r.status === 'COMPLETED') {
+          completed++;
+          if (bucket) bucket.completed++;
+        }
+        if (r.status === 'NO_SHOW') noShows++;
+      }
+      appointments = {
+        today: todayCount,
+        todayRemaining: remaining,
+        inRange: rangeRows.length - cancelled,
+        completed,
+        noShows,
+        cancelled,
+        perDay: [...apptDays.values()],
+        agenda: agendaRows.map(toAppointmentDto),
+      };
+    }
+
     return {
+      patients,
+      appointments,
       range: { from: q.from, to: q.to, branchId: q.branchId ?? null },
       system: { activeUsers, inactiveUsers, branches, activeSessions, logins, failedLogins },
       loginActivity: [...perDay.values()],

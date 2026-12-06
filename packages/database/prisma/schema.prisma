@@ -79,6 +79,7 @@ model Wilaya {
   communes Commune[]
   branches Branch[]
   clinics  ClinicSettings[]
+  patients Patient[]
 
   @@map("wilayas")
 }
@@ -114,8 +115,12 @@ model Branch {
   updatedAt  DateTime  @updatedAt @map("updated_at")
   deletedAt  DateTime? @map("deleted_at")
 
-  wilaya Wilaya?      @relation(fields: [wilayaCode], references: [code], onDelete: Restrict, onUpdate: Cascade)
-  users  UserBranch[]
+  wilaya        Wilaya?              @relation(fields: [wilayaCode], references: [code], onDelete: Restrict, onUpdate: Cascade)
+  users         UserBranch[]
+  rooms         Room[]
+  practitioners PractitionerBranch[]
+  appointments  Appointment[]
+  patients      Patient[]
 
   @@index([isActive, deletedAt])
   @@map("branches")
@@ -145,12 +150,15 @@ model User {
   updatedAt          DateTime  @updatedAt @map("updated_at")
   deletedAt          DateTime? @map("deleted_at")
 
-  createdBy    User?        @relation("UserCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  createdUsers User[]       @relation("UserCreatedBy")
-  roles        UserRole[]
-  branches     UserBranch[]
-  sessions     Session[]
-  auditLogs    AuditLog[]
+  createdBy           User?         @relation("UserCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdUsers        User[]        @relation("UserCreatedBy")
+  roles               UserRole[]
+  branches            UserBranch[]
+  sessions            Session[]
+  auditLogs           AuditLog[]
+  practitioner        Practitioner?
+  createdPatients     Patient[]     @relation("PatientCreatedBy")
+  createdAppointments Appointment[] @relation("AppointmentCreatedBy")
 
   @@index([isActive, deletedAt])
   @@index([lastName, firstName])
@@ -263,4 +271,233 @@ model AuditLog {
   @@index([actorId, createdAt])
   @@index([entityType, entityId])
   @@map("audit_logs")
+}
+
+/// Counters for human-readable sequential numbers (patient file numbers, later invoices).
+model Sequence {
+  name      String   @id @db.VarChar(50)
+  value     Int      @default(0)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("sequences")
+}
+
+// ───────────────────────────── Patients (Phase 2) ─────────────────────────────
+
+enum Sex {
+  MALE
+  FEMALE
+}
+
+enum InsuranceType {
+  NONE
+  CNAS
+  CASNOS
+  MILITARY
+  PRIVATE
+  OTHER
+}
+
+enum PatientSource {
+  WALK_IN
+  REFERRAL
+  PHONE
+  SOCIAL_MEDIA
+  WEBSITE
+  OTHER
+}
+
+/// Patient administrative record (identity, contact, coverage, CRM, consents).
+/// Clinical data (dental chart, treatments, documents) is added in a later phase.
+/// Patients are shared by all branches of the clinic; they are archived, never deleted.
+model Patient {
+  id                String         @id @default(uuid(7)) @db.Char(36)
+  /// Sequential file number, e.g. P-000123.
+  fileNumber        String         @unique @map("file_number") @db.VarChar(20)
+  firstName         String         @map("first_name") @db.VarChar(100)
+  lastName          String         @map("last_name") @db.VarChar(100)
+  firstNameAr       String?        @map("first_name_ar") @db.VarChar(100)
+  lastNameAr        String?        @map("last_name_ar") @db.VarChar(100)
+  sex               Sex
+  dateOfBirth       DateTime?      @map("date_of_birth") @db.Date
+  phone             String?        @db.VarChar(20)
+  phoneSecondary    String?        @map("phone_secondary") @db.VarChar(20)
+  email             String?        @db.VarChar(191)
+  wilayaCode        Int?           @map("wilaya_code") @db.SmallInt
+  commune           String?        @db.VarChar(100)
+  address           String?        @db.VarChar(255)
+  preferredLocale   Locale         @default(fr) @map("preferred_locale")
+  insuranceType     InsuranceType  @default(NONE) @map("insurance_type")
+  insuranceNumber   String?        @map("insurance_number") @db.VarChar(30)
+  guardianName      String?        @map("guardian_name") @db.VarChar(150)
+  guardianPhone     String?        @map("guardian_phone") @db.VarChar(20)
+  source            PatientSource?
+  referredBy        String?        @map("referred_by") @db.VarChar(150)
+  notes             String?        @db.Text
+  primaryBranchId   String?        @map("primary_branch_id") @db.Char(36)
+  /// Consent timestamps (null = not given). Reminders are only sent with consent.
+  smsConsentAt      DateTime?      @map("sms_consent_at")
+  whatsappConsentAt DateTime?      @map("whatsapp_consent_at")
+  privacyNoticeAt   DateTime?      @map("privacy_notice_at")
+  archivedAt        DateTime?      @map("archived_at")
+  createdById       String?        @map("created_by_id") @db.Char(36)
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+
+  wilaya        Wilaya?       @relation(fields: [wilayaCode], references: [code], onDelete: Restrict, onUpdate: Cascade)
+  primaryBranch Branch?       @relation(fields: [primaryBranchId], references: [id], onDelete: SetNull)
+  createdBy     User?         @relation("PatientCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  appointments  Appointment[]
+
+  @@index([lastName, firstName])
+  @@index([phone])
+  @@index([guardianPhone])
+  @@index([archivedAt, createdAt])
+  @@map("patients")
+}
+
+// ───────────────────────────── Scheduling (Phase 2) ─────────────────────────────
+
+enum Specialty {
+  GENERAL
+  ORTHODONTICS
+  ENDODONTICS
+  PERIODONTICS
+  ORAL_SURGERY
+  PEDIATRIC
+  PROSTHODONTICS
+  IMPLANTOLOGY
+  OTHER
+}
+
+enum CalendarColor {
+  blue
+  teal
+  green
+  amber
+  orange
+  rose
+  violet
+  slate
+}
+
+/// A dentist (or other practitioner) who receives appointments. May be linked to a staff account.
+model Practitioner {
+  id        String        @id @default(uuid(7)) @db.Char(36)
+  userId    String?       @unique @map("user_id") @db.Char(36)
+  firstName String        @map("first_name") @db.VarChar(100)
+  lastName  String        @map("last_name") @db.VarChar(100)
+  specialty Specialty     @default(GENERAL)
+  phone     String?       @db.VarChar(20)
+  email     String?       @db.VarChar(191)
+  color     CalendarColor @default(blue)
+  isActive  Boolean       @default(true) @map("is_active")
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt @map("updated_at")
+  deletedAt DateTime?     @map("deleted_at")
+
+  user         User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  branches     PractitionerBranch[]
+  appointments Appointment[]
+
+  @@index([isActive, deletedAt])
+  @@map("practitioners")
+}
+
+model PractitionerBranch {
+  practitionerId String @map("practitioner_id") @db.Char(36)
+  branchId       String @map("branch_id") @db.Char(36)
+
+  practitioner Practitioner @relation(fields: [practitionerId], references: [id], onDelete: Cascade)
+  branch       Branch       @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@id([practitionerId, branchId])
+  @@index([branchId])
+  @@map("practitioner_branches")
+}
+
+/// Treatment room or dental chair of a branch.
+model Room {
+  id        String    @id @default(uuid(7)) @db.Char(36)
+  branchId  String    @map("branch_id") @db.Char(36)
+  name      String    @db.VarChar(100)
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  branch       Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  appointments Appointment[]
+
+  @@index([branchId, isActive])
+  @@map("rooms")
+}
+
+/// Kind of visit with its default duration (consultation, scaling, extraction…).
+model AppointmentType {
+  id              String        @id @default(uuid(7)) @db.Char(36)
+  name            String        @db.VarChar(100)
+  durationMinutes Int           @map("duration_minutes") @db.SmallInt
+  color           CalendarColor @default(blue)
+  isActive        Boolean       @default(true) @map("is_active")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+  deletedAt       DateTime?     @map("deleted_at")
+
+  appointments Appointment[]
+
+  @@map("appointment_types")
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  ARRIVED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum AppointmentSource {
+  FRONT_DESK
+  PHONE
+  WHATSAPP
+  AI_RECEPTIONIST
+  ONLINE
+}
+
+model Appointment {
+  id              String            @id @default(uuid(7)) @db.Char(36)
+  branchId        String            @map("branch_id") @db.Char(36)
+  patientId       String            @map("patient_id") @db.Char(36)
+  practitionerId  String            @map("practitioner_id") @db.Char(36)
+  roomId          String?           @map("room_id") @db.Char(36)
+  typeId          String?           @map("type_id") @db.Char(36)
+  /// UTC instants; the end is exclusive.
+  startAt         DateTime          @map("start_at")
+  endAt           DateTime          @map("end_at")
+  status          AppointmentStatus @default(SCHEDULED)
+  source          AppointmentSource @default(FRONT_DESK)
+  reason          String?           @db.VarChar(255)
+  notes           String?           @db.Text
+  cancelReason    String?           @map("cancel_reason") @db.VarChar(255)
+  statusChangedAt DateTime?         @map("status_changed_at")
+  createdById     String?           @map("created_by_id") @db.Char(36)
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  branch       Branch           @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  patient      Patient          @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  practitioner Practitioner     @relation(fields: [practitionerId], references: [id], onDelete: Restrict)
+  room         Room?            @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  type         AppointmentType? @relation(fields: [typeId], references: [id], onDelete: SetNull)
+  createdBy    User?            @relation("AppointmentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([practitionerId, startAt])
+  @@index([roomId, startAt])
+  @@index([patientId, startAt])
+  @@index([branchId, startAt])
+  @@index([status, startAt])
+  @@map("appointments")
 }

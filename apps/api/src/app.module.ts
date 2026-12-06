@@ -6,10 +6,14 @@ import type { AppConfig } from './config/env.js';
 import { AuthGuard } from './common/guards/auth.guard.js';
 import { PermissionsGuard } from './common/guards/permissions.guard.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { AppointmentsModule } from './modules/appointments/appointments.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { BranchesModule } from './modules/branches/branches.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
+import { PatientsModule } from './modules/patients/patients.module.js';
+import { PractitionersModule } from './modules/practitioners/practitioners.module.js';
+import { ResourcesModule } from './modules/resources/resources.module.js';
 import { RolesModule } from './modules/roles/roles.module.js';
 import { SettingsModule } from './modules/settings/settings.module.js';
 import { SetupModule } from './modules/setup/setup.module.js';
@@ -38,6 +42,10 @@ export class AppModule {
         RolesModule,
         SettingsModule,
         BranchesModule,
+        PatientsModule,
+        PractitionersModule,
+        ResourcesModule,
+        AppointmentsModule,
         DashboardModule,
         SystemModule,
       ],
