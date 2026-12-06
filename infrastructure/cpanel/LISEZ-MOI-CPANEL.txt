@@ -70,7 +70,7 @@ Si Node.js 22 n'est pas proposé, demandez-le à votre hébergeur.
 
 EN CAS DE PROBLÈME
   - Ouvrez https://votre-domaine/api/v1/health : le message indique la cause.
-  - Détails techniques : dentclinic/cpanel/app/stderr.log (clic droit › View).
+  - Journal : dentclinic/storage/app.log (clic droit › View).
   - Après toute modification de config.env : RESTART l'application.
   - Avec un accès Terminal, « bash install.sh » remplit aussi la configuration.
 
