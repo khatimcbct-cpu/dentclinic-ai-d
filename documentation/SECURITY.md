@@ -55,7 +55,8 @@ patient data.
 ## Patient data (Phase 2)
 
 - Patient records, appointments and their notes are stored only in the clinic's own database. Nothing is sent to any
-  external service: no AI provider, no SMS or WhatsApp gateway, no central server.
+  external service: no AI provider, no central server. From Phase 3, WhatsApp (when the clinic enables it) receives
+  only what is described in the WhatsApp section below.
 - The patient record is administrative. The notes fields warn staff not to type medical information there; clinical
   data will get its own access-controlled module.
 - Consents (privacy notice under Law 18-07, SMS reminders, WhatsApp) are stored with the date they were given. Future
@@ -63,6 +64,29 @@ patient data.
 - Access is controlled by `patients.*` and `appointments.*` permissions. Appointments are scoped to the user's
   branches; patients are clinic-wide, because a patient may visit several sites.
 - Patients are archived, never deleted. Archiving cancels their future appointments.
+
+## WhatsApp and communications (Phase 3)
+
+- **Off by default.** Nothing is sent until an administrator enters Meta credentials and enables WhatsApp.
+- **Meta acts as a data processor.** Using the WhatsApp Business Platform transmits the patient's phone number and the
+  message text to Meta. The clinic should mention it in its privacy notice and ANPDP declaration.
+- **Consent.** Messages are only sent to patients whose WhatsApp consent is recorded; withdrawing consent cancels
+  queued messages. Archived patients receive nothing.
+- **Minimal content.** Template variables are limited to administrative data: first and last name, clinic name and
+  phone, branch, date, time and practitioner. The appointment reason, type and notes cannot be used. Logged contacts
+  warn staff not to record medical information.
+- **Secrets.** The access token, app secret and webhook verify token are encrypted with AES-256-GCM
+  (`APP_ENCRYPTION_KEY`, with a distinct associated-data label per field), never returned to the browser, never
+  logged. The audit log records only *which* secret changed.
+- **Webhook.** Incoming events are accepted only with a valid HMAC-SHA256 signature (`X-Hub-Signature-256`) computed
+  with the app secret over the raw body, compared in constant time. The subscription handshake requires the verify
+  token. Media files are never downloaded.
+- **No invented results.** Message statuses come from Meta's API responses and webhook events only. Failures are
+  stored with Meta's error message and shown to staff.
+- **Permissions.** `communications.view` (history), `communications.send` (sending, contact log) and
+  `communications.configure` (WhatsApp settings, templates). Audit actions: `messaging.settings_updated`,
+  `messaging.tested`, `message_templates.*`, `communications.message_sent`, `communications.contact_logged`
+  (message text is not copied into the audit log).
 
 ## Transport and headers
 
@@ -80,7 +104,7 @@ patient data.
 ## Secrets
 
 - `.env` (mode 600) is git-ignored and holds `DATABASE_URL` and `APP_ENCRYPTION_KEY`. No secret is exposed to the browser bundle; the web only knows `API_INTERNAL_URL`.
-- `APP_ENCRYPTION_KEY` is reserved for AES-256-GCM encryption of stored third-party credentials (SMS/AI providers in later phases). Back it up separately from database backups.
+- `APP_ENCRYPTION_KEY` encrypts stored third-party credentials with AES-256-GCM (WhatsApp since Phase 3; telephony and AI providers later). Back it up separately from database backups: without it, the WhatsApp credentials must be entered again.
 - Backups contain health data: encrypt them (`BACKUP_GPG_RECIPIENT`) and keep them off public paths.
 
 ## Operator checklist

@@ -1,6 +1,6 @@
 {
   "name": "dentclinic-ai-dz",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "DentClinic AI DZ — dental clinic management and AI automation platform for Algeria",
   "license": "UNLICENSED",
@@ -24,6 +24,7 @@
     "db:seed": "pnpm --filter @dentclinic/database seed",
     "db:status": "pnpm --filter @dentclinic/database migrate:status",
     "setup:admin": "pnpm --filter @dentclinic/api setup:admin",
+    "messaging:run": "pnpm --filter @dentclinic/api messaging:run",
     "format": "prettier --write ."
   },
   "devDependencies": {

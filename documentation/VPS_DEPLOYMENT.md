@@ -90,4 +90,5 @@ Get the token with `sudo cat /opt/dentclinic/storage/setup-token.txt` (or from t
 - **Backups**: add a cron entry for the `dentclinic` user: `30 2 * * * /opt/dentclinic/infrastructure/backup/backup.sh /opt/dentclinic/.env`. Copy the archives off-site. See [BACKUP_RESTORE.md](BACKUP_RESTORE.md).
 - **Updates**: back up, run `git pull && pnpm install --frozen-lockfile && pnpm build && pnpm db:migrate`, copy the static assets as in step 2, then `sudo systemctl restart dentclinic-api dentclinic-web`.
 - **OS**: enable `unattended-upgrades`. Consider fail2ban for SSH.
+- **WhatsApp**: the sender runs inside the API service (`MESSAGING_WORKER=true`). Configure it in *Administration › WhatsApp* and register `https://YOUR.DOMAIN/api/v1/webhooks/whatsapp` with the verify token in Meta for Developers (field `messages`). The provided Nginx configuration serves `/api/v1/webhooks/` without the per-IP rate limit, since Meta sends bursts from few addresses.
 - **Health**: `curl -s https://YOUR.DOMAIN/api/v1/health` for uptime monitoring.

@@ -114,6 +114,22 @@ terminal: `cd ~/dentclinic/api && node dist/cli/setup-admin.js`.
 
 Delete `setup-token.txt` afterwards.
 
+## WhatsApp (optional)
+
+1. In *Administration › WhatsApp*, enter the Meta credentials, save, and use *Tester la connexion*.
+2. In Meta for Developers › WhatsApp › Configuration, set the callback URL
+   `https://clinic.example.dz/api/v1/webhooks/whatsapp` and the verify token shown on the page, then subscribe to
+   the `messages` field. The site must use HTTPS.
+3. **Passenger stops idle applications**, which also stops the in-process sender. Add a cron job so that
+   reminders and queued messages go out even when nobody uses the application:
+
+   ```
+   */5 * * * * cd /home/cpuser/dentclinic/api && /opt/alt/alt-nodejs22/root/usr/bin/node dist/cli/messaging-run.js >> /home/cpuser/dentclinic/storage/messaging.log 2>&1
+   ```
+
+   Adjust the Node.js path to your host (shown in *Setup Node.js App*). Incoming webhook calls wake the API up by
+   themselves. Running both the cron job and the in-process worker is safe.
+
 ## No terminal access
 
 - **Migrations:** under *Remote MySQL®*, allow the build machine's IP, then run `pnpm db:migrate` from the build machine with `DATABASE_URL` pointing to the cPanel host. Remove the remote access afterwards.

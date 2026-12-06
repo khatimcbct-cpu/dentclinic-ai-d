@@ -21,7 +21,7 @@ const MAX_RANGE_DAYS = 366;
 const MODULES: DashboardModuleStatus[] = [
   { module: 'patients', available: true, phase: 2 },
   { module: 'appointments', available: true, phase: 2 },
-  { module: 'whatsapp', available: false, phase: 3 },
+  { module: 'whatsapp', available: true, phase: 3 },
   { module: 'aiReceptionist', available: false, phase: 4 },
   { module: 'telephony', available: false, phase: 5 },
   { module: 'marketing', available: false, phase: 5 },
@@ -156,9 +156,33 @@ export class DashboardService {
       };
     }
 
+    let messaging: DashboardSummary['messaging'] = null;
+    if (auth.isSuperAdmin || auth.permissions.has('communications.view')) {
+      // WhatsApp traffic in the range (counts only, no content).
+      const [config, outbound, received] = await Promise.all([
+        this.prisma.whatsappConfig.findUnique({ where: { id: 1 }, select: { enabled: true } }),
+        this.prisma.message.groupBy({
+          by: ['status'],
+          where: { channel: 'WHATSAPP', direction: 'OUTBOUND', createdAt: { gte: from, lt: to } },
+          _count: { _all: true },
+        }),
+        this.prisma.message.count({ where: { channel: 'WHATSAPP', direction: 'INBOUND', createdAt: { gte: from, lt: to } } }),
+      ]);
+      const by = (st: string) => outbound.find((r) => r.status === st)?._count._all ?? 0;
+      messaging = {
+        enabled: Boolean(config?.enabled),
+        sent: by('SENT') + by('DELIVERED') + by('READ'),
+        delivered: by('DELIVERED') + by('READ'),
+        read: by('READ'),
+        failed: by('FAILED'),
+        received,
+      };
+    }
+
     return {
       patients,
       appointments,
+      messaging,
       range: { from: q.from, to: q.to, branchId: q.branchId ?? null },
       system: { activeUsers, inactiveUsers, branches, activeSessions, logins, failedLogins },
       loginActivity: [...perDay.values()],

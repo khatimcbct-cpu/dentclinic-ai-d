@@ -36,6 +36,18 @@ export const ERROR_CODES = {
   appointmentConflict: 'errors.appointmentConflict',
   invalidStatusTransition: 'errors.invalidStatusTransition',
   appointmentLocked: 'errors.appointmentLocked',
+  encryptionKeyMissing: 'errors.encryptionKeyMissing',
+  whatsappNotConfigured: 'errors.whatsappNotConfigured',
+  whatsappDisabled: 'errors.whatsappDisabled',
+  whatsappNoConsent: 'errors.whatsappNoConsent',
+  whatsappNoPhone: 'errors.whatsappNoPhone',
+  whatsappWindowClosed: 'errors.whatsappWindowClosed',
+  whatsappProviderError: 'errors.whatsappProviderError',
+  templateNotFound: 'errors.templateNotFound',
+  templateTaken: 'errors.templateTaken',
+  templateVariableUnknown: 'errors.templateVariableUnknown',
+  templateVariableCount: 'errors.templateVariableCount',
+  templateNameFormat: 'errors.templateNameFormat',
   internal: 'errors.internal',
 } as const;
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

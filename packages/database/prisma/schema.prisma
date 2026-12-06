@@ -150,15 +150,17 @@ model User {
   updatedAt          DateTime  @updatedAt @map("updated_at")
   deletedAt          DateTime? @map("deleted_at")
 
-  createdBy           User?         @relation("UserCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  createdUsers        User[]        @relation("UserCreatedBy")
+  createdBy           User?          @relation("UserCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdUsers        User[]         @relation("UserCreatedBy")
   roles               UserRole[]
   branches            UserBranch[]
   sessions            Session[]
   auditLogs           AuditLog[]
   practitioner        Practitioner?
-  createdPatients     Patient[]     @relation("PatientCreatedBy")
-  createdAppointments Appointment[] @relation("AppointmentCreatedBy")
+  createdPatients     Patient[]      @relation("PatientCreatedBy")
+  createdAppointments Appointment[]  @relation("AppointmentCreatedBy")
+  createdMessages     Message[]      @relation("MessageCreatedBy")
+  notifications       Notification[]
 
   @@index([isActive, deletedAt])
   @@index([lastName, firstName])
@@ -348,6 +350,7 @@ model Patient {
   primaryBranch Branch?       @relation(fields: [primaryBranchId], references: [id], onDelete: SetNull)
   createdBy     User?         @relation("PatientCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   appointments  Appointment[]
+  messages      Message[]
 
   @@index([lastName, firstName])
   @@index([phone])
@@ -493,6 +496,7 @@ model Appointment {
   room         Room?            @relation(fields: [roomId], references: [id], onDelete: SetNull)
   type         AppointmentType? @relation(fields: [typeId], references: [id], onDelete: SetNull)
   createdBy    User?            @relation("AppointmentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  messages     Message[]
 
   @@index([practitionerId, startAt])
   @@index([roomId, startAt])
@@ -500,4 +504,142 @@ model Appointment {
   @@index([branchId, startAt])
   @@index([status, startAt])
   @@map("appointments")
+}
+
+// ───────────────────────────── Communications (Phase 3) ─────────────────────────────
+
+enum MessagePurpose {
+  APPOINTMENT_CONFIRMATION
+  APPOINTMENT_REMINDER
+  APPOINTMENT_CANCELLATION
+}
+
+enum MessageChannel {
+  WHATSAPP
+  PHONE
+  IN_PERSON
+  OTHER
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum MessageStatus {
+  QUEUED
+  SENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  CANCELLED
+  RECEIVED
+  LOGGED
+}
+
+enum NotificationType {
+  MESSAGE_RECEIVED
+  MESSAGE_FAILED
+}
+
+/// WhatsApp Business Platform (Cloud API) configuration. Single row (id = 1).
+/// Credentials are encrypted with APP_ENCRYPTION_KEY (AES-256-GCM) and never returned by the API.
+model WhatsappConfig {
+  id                    Int       @id @default(1) @db.TinyInt
+  enabled               Boolean   @default(false)
+  phoneNumberId         String?   @map("phone_number_id") @db.VarChar(30)
+  businessAccountId     String?   @map("business_account_id") @db.VarChar(30)
+  displayPhone          String?   @map("display_phone") @db.VarChar(30)
+  accessTokenEnc        String?   @map("access_token_enc") @db.Text
+  appSecretEnc          String?   @map("app_secret_enc") @db.Text
+  webhookVerifyTokenEnc String?   @map("webhook_verify_token_enc") @db.Text
+  remindersEnabled      Boolean   @default(false) @map("reminders_enabled")
+  reminderHoursBefore   Int       @default(24) @map("reminder_hours_before") @db.SmallInt
+  autoConfirmation      Boolean   @default(false) @map("auto_confirmation")
+  autoCancellation      Boolean   @default(false) @map("auto_cancellation")
+  lastTestAt            DateTime? @map("last_test_at")
+  lastTestOk            Boolean?  @map("last_test_ok")
+  lastTestMessage       String?   @map("last_test_message") @db.VarChar(255)
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  @@map("whatsapp_config")
+}
+
+/// Local description of a template approved in WhatsApp Manager (one per purpose and language).
+model MessageTemplate {
+  id           String         @id @default(uuid(7)) @db.Char(36)
+  purpose      MessagePurpose
+  locale       Locale
+  providerName String         @map("provider_name") @db.VarChar(512)
+  languageCode String         @map("language_code") @db.VarChar(10)
+  body         String         @db.Text
+  /// Ordered list of variable keys for {{1}}, {{2}}…
+  variables    Json
+  isActive     Boolean        @default(true) @map("is_active")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  messages Message[]
+
+  @@unique([purpose, locale])
+  @@map("message_templates")
+}
+
+/// Every WhatsApp message (outbound queue and inbound) and manual contact-log entries.
+model Message {
+  id                String           @id @default(uuid(7)) @db.Char(36)
+  patientId         String?          @map("patient_id") @db.Char(36)
+  appointmentId     String?          @map("appointment_id") @db.Char(36)
+  templateId        String?          @map("template_id") @db.Char(36)
+  channel           MessageChannel
+  direction         MessageDirection
+  purpose           MessagePurpose?
+  status            MessageStatus
+  /// E.164 number of the patient side of the conversation.
+  phone             String?          @db.VarChar(20)
+  body              String           @db.Text
+  /// Values sent for the template placeholders, in order.
+  templateParams    Json?            @map("template_params")
+  providerMessageId String?          @unique @map("provider_message_id") @db.VarChar(128)
+  errorCode         String?          @map("error_code") @db.VarChar(50)
+  errorMessage      String?          @map("error_message") @db.VarChar(500)
+  attempts          Int              @default(0) @db.SmallInt
+  /// Prevents duplicates of automatic messages (e.g. one reminder per appointment slot).
+  dedupeKey         String?          @unique @map("dedupe_key") @db.VarChar(120)
+  scheduledAt       DateTime         @default(now()) @map("scheduled_at")
+  sentAt            DateTime?        @map("sent_at")
+  deliveredAt       DateTime?        @map("delivered_at")
+  readAt            DateTime?        @map("read_at")
+  failedAt          DateTime?        @map("failed_at")
+  createdById       String?          @map("created_by_id") @db.Char(36)
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+
+  patient     Patient?         @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  appointment Appointment?     @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  template    MessageTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  createdBy   User?            @relation("MessageCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([patientId, createdAt])
+  @@index([phone, createdAt])
+  @@index([status, scheduledAt])
+  @@index([channel, direction, createdAt])
+  @@map("messages")
+}
+
+/// In-app notification for a staff member.
+model Notification {
+  id        String           @id @default(uuid(7)) @db.Char(36)
+  userId    String           @map("user_id") @db.Char(36)
+  type      NotificationType
+  params    Json
+  link      String?          @db.VarChar(255)
+  readAt    DateTime?        @map("read_at")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
 }

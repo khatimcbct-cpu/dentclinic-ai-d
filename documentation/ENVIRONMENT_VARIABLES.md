@@ -24,6 +24,12 @@ enter them in each Node.js application's *Environment variables* section instead
 | `TRUST_PROXY` | | `1` | Number of reverse proxies in front of the API, used to read the client IP from `X-Forwarded-For`. Set `0` when the API is exposed directly. |
 | `SWAGGER_ENABLED` | | `false` | Serves the OpenAPI UI at `/api/docs`. Enable it in development only. |
 | `LOG_LEVEL` | | `info` | `error`, `warn`, `info` or `debug`. |
+| `WHATSAPP_GRAPH_URL` | | `https://graph.facebook.com/v23.0` | Base URL of Meta's Graph API, including the version. Check the version against Meta's changelog when upgrading; versions are retired about two years after release. Change it only to move to a newer version (the tests point it to a local fake server). |
+| `MESSAGING_WORKER` | | `true` | Runs the WhatsApp sender inside the API process (every minute: queue due reminders, send queued messages, retry temporary failures). Set `false` if you run `pnpm messaging:run` from cron instead. |
+
+WhatsApp credentials (access token, app secret) are **not** environment variables: administrators enter them in
+*Administration › WhatsApp*, and they are stored encrypted with `APP_ENCRYPTION_KEY`, which is therefore required to
+enable WhatsApp.
 
 ## Web
 

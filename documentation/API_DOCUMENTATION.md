@@ -37,7 +37,7 @@ validates with.
 | `PATCH /auth/profile` | authenticated | Names, phone, locale |
 | `GET /auth/sessions` | authenticated | The user's active sessions |
 | `DELETE /auth/sessions/:id` | authenticated | Revoke one of the user's sessions |
-| `GET /dashboard/summary?from&to&branchId` | `dashboard.view` | Counts and login activity per day (range ≤ 366 days). From Phase 2 also `patients` and `appointments` sections, each `null` without the matching view permission |
+| `GET /dashboard/summary?from&to&branchId` | `dashboard.view` | Counts and login activity per day (range ≤ 366 days). From Phase 2 also `patients` and `appointments` sections, and from Phase 3 `messaging` (WhatsApp counts), each `null` without the matching view permission |
 | `GET /users` | `users.view` | List (`search`, `roleId`, `status` = active / inactive / all) |
 | `GET /users/:id` | `users.view` | Detail |
 | `POST /users` | `users.create` | Create (temporary password, forced change at first login) |
@@ -84,6 +84,37 @@ validates with.
 | `PUT /appointments/:id` | `appointments.update` | Update. Date, time, duration, practitioner, room, branch and patient can only change while the status is SCHEDULED or CONFIRMED (`errors.appointmentLocked`) |
 | `POST /appointments/:id/status` | `appointments.update` | `{ status }`: CONFIRMED, SCHEDULED, ARRIVED, IN_PROGRESS or COMPLETED, following the allowed transitions |
 | `POST /appointments/:id/cancel` | `appointments.cancel` | `{ status: "CANCELLED", cancelReason? }` or `{ status: "NO_SHOW" }` (only after the start time) |
+
+## Endpoints (Phase 3)
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /communications/status` | `communications.view` | `{ whatsappEnabled }` |
+| `GET /communications/conversations?search&page&pageSize` | `communications.view` | One row per patient (or per unknown number): last message, `awaitingReply` (patient messages since the last message sent by staff). `search` matches names, file number and phone (local `0770…` or `+213…` form) |
+| `GET /communications/messages?patientId \| phone&limit` | `communications.view` | Thread in chronological order, with `windowOpen` / `windowClosesAt` (24 h WhatsApp customer-service window) and `whatsappConsent` |
+| `GET /communications/templates` | `communications.send` | Active templates that can be sent |
+| `POST /communications/messages/template` | `communications.send` | `{ patientId, templateId, appointmentId? }`. Sends an approved template now. Values come from the patient, the clinic and the appointment; templates that need date/time/practitioner/branch require `appointmentId`. Returns the stored message, including `status: "FAILED"` and the provider's error message if WhatsApp refused it |
+| `POST /communications/messages/text` | `communications.send` | `{ patientId \| phone, body }`. Free text, only while the 24 h window is open (`409 errors.whatsappWindowClosed`) |
+| `POST /communications/logs` | `communications.send` | `{ patientId, channel: PHONE \| IN_PERSON \| OTHER, direction, body, appointmentId? }`. Records a contact in the history (nothing is sent) |
+| `GET /messaging/settings` | `communications.configure` | WhatsApp configuration. Secrets are never returned (`hasAccessToken`, `hasAppSecret` only); includes the webhook URL and verify token |
+| `PUT /messaging/settings` | `communications.configure` | Update. Empty `accessToken` / `appSecret` keep the stored values. Enabling requires the phone number ID, token, app secret and `APP_ENCRYPTION_KEY` (`400 errors.whatsappNotConfigured`, with the missing fields in `issues`) |
+| `POST /messaging/settings/verify-token` | `communications.configure` | Generates a new webhook verify token |
+| `POST /messaging/test` | `communications.configure` | Reads the phone number from the Graph API with the stored credentials (no message is sent). Returns `{ ok, displayPhone, verifiedName, message }`, `message` being Meta's error text |
+| `GET/POST /messaging/templates`, `PUT/DELETE /messaging/templates/:id` | `communications.configure` | Templates: `{ purpose, locale, providerName, languageCode, body, variables[], isActive }`. One per purpose and patient language. `variables` maps each `{{n}}` placeholder to `patientFirstName`, `patientLastName`, `clinicName`, `clinicPhone`, `branchName`, `date`, `time` or `practitionerName` |
+| `GET /notifications?unreadOnly` | authenticated | The user's 30 latest notifications and the unread count |
+| `POST /notifications/:id/read`, `POST /notifications/read-all` | authenticated | Mark as read |
+
+### WhatsApp webhook
+
+`/api/v1/webhooks/whatsapp` is called by Meta, not by the browser. It is public, excluded from Swagger and from
+rate limiting.
+
+- `GET ?hub.mode=subscribe&hub.verify_token=…&hub.challenge=…`: answers the challenge (text/plain) when the token
+  matches the one shown in *Administration › WhatsApp*, otherwise `403`.
+- `POST`: accepted only with a valid `X-Hub-Signature-256` header (HMAC-SHA256 of the raw body with the app secret),
+  otherwise `401`. Processes `statuses` (sent → delivered → read, never backwards; `failed` with Meta's error) and
+  incoming `messages` (text, button replies; other types are stored as `[image]`, `[audio]`… and media are not
+  downloaded). Duplicate deliveries are ignored. Always answers `200 { received: true }` once the signature is valid.
 
 ### Booking conflicts
 

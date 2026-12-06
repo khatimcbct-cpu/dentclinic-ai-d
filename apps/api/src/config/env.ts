@@ -21,6 +21,10 @@ export const envSchema = z
     TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(1),
     SWAGGER_ENABLED: bool,
     LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).default('info'),
+    /** Meta Graph API base URL including the API version. Check Meta's changelog when upgrading. */
+    WHATSAPP_GRAPH_URL: z.url().default('https://graph.facebook.com/v23.0'),
+    /** Background sender for queued WhatsApp messages and reminders (disable to run it elsewhere). */
+    MESSAGING_WORKER: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   })
   .superRefine((env, ctx) => {
     if (env.APP_ENCRYPTION_KEY) {

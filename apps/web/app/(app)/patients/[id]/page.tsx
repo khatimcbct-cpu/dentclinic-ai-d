@@ -18,13 +18,14 @@ import {
   TableRow,
 } from '@dentclinic/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, ArchiveRestore, ArrowLeft, CalendarPlus, CalendarX, Pencil } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, CalendarPlus, CalendarX, MessagesSquare, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { AppointmentDetailsDialog, AppointmentStatusBadge } from '@/components/appointments/appointment-details-dialog';
 import { AppointmentFormDialog } from '@/components/appointments/appointment-form-dialog';
+import { ConversationThread } from '@/components/communications/messaging';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { RequirePermission } from '@/components/require-permission';
 import { useWilayaName } from '@/components/wilaya-select';
@@ -257,6 +258,17 @@ function PatientPage() {
                 </TableBody>
               </Table>
             ) : null}
+          </Card>
+        )}
+        {can(me, 'communications.view') && (
+          <Card className="flex flex-col lg:col-span-3">
+            <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 pb-3">
+              <CardTitle>{t('communications.patientCard')}</CardTitle>
+              <Button size="sm" variant="ghost" asChild>
+                <Link href={`/communications?patient=${p.id}`}><MessagesSquare /> {t('communications.openInbox')}</Link>
+              </Button>
+            </CardHeader>
+            <ConversationThread patientId={p.id} className="max-h-[28rem] border-t" />
           </Card>
         )}
       </div>

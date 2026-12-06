@@ -23,6 +23,7 @@ import type { z } from 'zod';
 import { AppError, Errors } from '../../common/errors.js';
 import type { AuthContext, RequestMeta } from '../../common/request-context.js';
 import { PrismaService, type Tx } from '../../prisma/prisma.service.js';
+import { MessagingService } from '../communications/messaging.service.js';
 import { AuditAction, AuditService } from '../audit/audit.service.js';
 
 type Input = z.output<typeof appointmentSchema>;
@@ -88,6 +89,7 @@ export class AppointmentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly messaging: MessagingService,
   ) {}
 
   /** Appointments are visible to users who can act on their branch. */
@@ -210,6 +212,8 @@ export class AppointmentsService {
       );
       return created;
     }, BOOKING_TX);
+    // After commit; never fails the booking (WhatsApp disabled, no consent... are no-ops).
+    await this.messaging.onAppointmentEvent(row.id, 'created');
     return toAppointmentDto(row);
   }
 
@@ -275,6 +279,7 @@ export class AppointmentsService {
       );
       return updated;
     });
+    if (row.status === 'CANCELLED') await this.messaging.onAppointmentEvent(row.id, 'cancelled');
     return toAppointmentDto(row);
   }
 }

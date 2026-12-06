@@ -3,7 +3,7 @@ import type { BranchDto, DashboardSummary } from '@dentclinic/shared';
 import type { MessageKey } from '@dentclinic/translations';
 import { Alert, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, cn, Input, Label, NativeSelect, Skeleton } from '@dentclinic/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Activity, Building2, CalendarCheck, CalendarDays, CheckCircle2, Circle, Clock, KeyRound, Users, UsersRound } from 'lucide-react';
+import { Activity, Building2, CalendarCheck, CalendarDays, CheckCircle2, Circle, Clock, KeyRound, MessageCircle, Send, TriangleAlert, Users, UsersRound } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { PageHeader } from '@/components/page-header';
@@ -112,9 +112,9 @@ function Dashboard() {
 
       {summary.error && <Alert variant="error" className="mb-6">{errorMessage(i18n, summary.error)}</Alert>}
 
-      {s && (s.patients || s.appointments) && (
+      {s && (s.patients || s.appointments || s.messaging) && (
         <>
-          <div className={cn('mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4', summary.isFetching && 'opacity-80 transition-opacity')}>
+          <div className={cn('mb-6 grid gap-4 empty:hidden sm:grid-cols-2 xl:grid-cols-4', summary.isFetching && 'opacity-80 transition-opacity')}>
             {s.patients && (
               <Kpi label={t('dashboard.patientsActive')} value={n(s.patients.active)} sub={t('dashboard.newPatients', { count: s.patients.newInRange })} icon={UsersRound} />
             )}
@@ -174,6 +174,30 @@ function Dashboard() {
                 </CardContent>
               </Card>
             </div>
+          )}
+          {s.messaging && (
+            <section className="mb-6" aria-labelledby="dash-messaging">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 id="dash-messaging" className="text-sm font-semibold text-muted-foreground">{t('dashboard.messagingTitle')}</h2>
+                <Button asChild variant="link" size="sm" className="px-0">
+                  <Link href="/communications">{t('dashboard.openCommunications')}</Link>
+                </Button>
+              </div>
+              {!s.messaging.enabled && s.messaging.sent + s.messaging.received + s.messaging.failed === 0 ? (
+                <Alert variant="info">{t('dashboard.messagingDisabled')}</Alert>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Kpi
+                    label={t('dashboard.messagesSent')}
+                    value={n(s.messaging.sent)}
+                    sub={t('dashboard.deliveredRead', { delivered: s.messaging.delivered, read: s.messaging.read })}
+                    icon={Send}
+                  />
+                  <Kpi label={t('dashboard.messagesReceived')} value={n(s.messaging.received)} icon={MessageCircle} />
+                  <Kpi label={t('dashboard.messagesFailed')} value={n(s.messaging.failed)} icon={TriangleAlert} />
+                </div>
+              )}
+            </section>
           )}
         </>
       )}

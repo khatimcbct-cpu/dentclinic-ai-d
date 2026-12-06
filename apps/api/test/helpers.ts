@@ -28,6 +28,7 @@ export async function resetDatabase(): Promise<void> {
   try {
     await prisma.$executeRawUnsafe('SET FOREIGN_KEY_CHECKS = 0');
     for (const table of [
+      'notifications', 'messages', 'message_templates', 'whatsapp_config',
       'appointments', 'appointment_types', 'rooms', 'practitioner_branches', 'practitioners', 'patients', 'sequences',
       'audit_logs', 'sessions', 'user_branches', 'user_roles', 'role_permissions', 'users',
       'roles', 'permissions', 'branches', 'clinic_settings', 'system_state', 'communes',
@@ -40,7 +41,7 @@ export async function resetDatabase(): Promise<void> {
   }
 }
 
-export async function createTestApp(): Promise<INestApplication> {
+export async function createTestApp(overrides: Record<string, string> = {}): Promise<INestApplication> {
   const config = loadConfig({
     NODE_ENV: 'test',
     DATABASE_URL: testDatabaseUrl(),
@@ -50,6 +51,8 @@ export async function createTestApp(): Promise<INestApplication> {
     SETUP_TOKEN,
     STORAGE_DIR: '/tmp/dentclinic-e2e-storage',
     LOG_LEVEL: 'error',
+    MESSAGING_WORKER: 'false',
+    ...overrides,
   });
   const app = await createApp(config);
   await app.init();

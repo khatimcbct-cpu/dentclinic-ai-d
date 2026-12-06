@@ -52,6 +52,18 @@ the same slot at the same moment are therefore serialised: one succeeds, the oth
 row committed by the concurrent transaction. This is covered by an end-to-end test that fires
 simultaneous requests.
 
+## Tables (Phase 3)
+
+| Table | Purpose |
+|---|---|
+| `whatsapp_config` | Single row (`CHECK (id = 1)`): enabled flag, phone number ID, WhatsApp Business account ID, displayed number, **encrypted** access token, app secret and webhook verify token (`*_enc`, AES-256-GCM with `APP_ENCRYPTION_KEY`), automation switches (confirmation, reminder and delay in hours, cancellation), result of the last connection test. |
+| `message_templates` | Templates approved in WhatsApp Manager: purpose (`APPOINTMENT_CONFIRMATION`, `APPOINTMENT_REMINDER`, `APPOINTMENT_CANCELLATION`), patient language, Meta template name and language code, body with `{{n}}` placeholders, `variables` (JSON array), active flag. Unique on purpose + language. |
+| `messages` | Communication history: WhatsApp messages (outbound and inbound) and logged contacts (phone, in person, other). Patient (nullable for unknown numbers), appointment, template, channel, direction, purpose, status (`QUEUED`, `SENDING`, `SENT`, `DELIVERED`, `READ`, `FAILED`, `CANCELLED`, `RECEIVED`, `LOGGED`), phone, rendered body, template parameters (JSON), Meta message ID (unique), error code and message, attempts, `dedupe_key` (unique, prevents sending the same automatic message twice), `scheduled_at`, sent/delivered/read/failed times, author. |
+| `notifications` | Per-user notifications (`MESSAGE_RECEIVED`, `MESSAGE_FAILED`) with parameters, link and read time; deleted with the user. |
+
+The sending queue is the `messages` table itself: a worker claims a `QUEUED` row with a conditional update
+(`QUEUED → SENDING`), so several processes (worker and cron CLI) never send the same message twice.
+
 ## Migrations
 
 | Migration | Content |
@@ -59,6 +71,7 @@ simultaneous requests.
 | `20261205145433_init_phase1_foundation` | All Phase 1 tables, indexes and foreign keys |
 | `20261205150000_clinic_settings_singleton` | `CHECK (id = 1)` on `clinic_settings` |
 | `20261206082613_phase2_patients_scheduling` | Patients, sequences, practitioners, rooms, appointment types, appointments, their indexes, foreign keys and CHECK constraints |
+| `20261206093608_phase3_communications` | `whatsapp_config` (with `CHECK (id = 1)`), `message_templates`, `messages`, `notifications` |
 
 Commands:
 

@@ -1,6 +1,6 @@
 {
   "name": "@dentclinic/api",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,7 +10,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
-    "setup:admin": "node dist/cli/setup-admin.js"
+    "setup:admin": "node dist/cli/setup-admin.js",
+    "messaging:run": "node dist/cli/messaging-run.js"
   },
   "dependencies": {
     "@dentclinic/database": "workspace:*",

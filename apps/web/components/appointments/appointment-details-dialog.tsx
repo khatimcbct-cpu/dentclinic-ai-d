@@ -14,10 +14,11 @@ import {
   Textarea,
 } from '@dentclinic/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Ban, CalendarCheck, CheckCircle2, DoorOpen, FileUser, Pencil, Play, Undo2, UserX } from 'lucide-react';
+import { Ban, CalendarCheck, CheckCircle2, DoorOpen, FileUser, MessageCircle, Pencil, Play, Undo2, UserX } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { SendTemplateDialog, useMessagingStatus } from '@/components/communications/messaging';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { api } from '@/lib/api';
 import { formatIsoDay, formatPhone } from '@/lib/format';
@@ -55,6 +56,8 @@ export function AppointmentDetailsDialog({ appointment, onClose, onEdit }: Props
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [noShowOpen, setNoShowOpen] = useState(false);
+  const [whatsappOpen, setWhatsappOpen] = useState(false);
+  const messaging = useMessagingStatus();
 
   const refresh = async (a: AppointmentDto) => {
     await Promise.all([
@@ -91,6 +94,8 @@ export function AppointmentDetailsDialog({ appointment, onClose, onEdit }: Props
   const canCancel = can(me, 'appointments.cancel');
   const editable = canUpdate && a.status !== 'CANCELLED' && a.status !== 'NO_SHOW';
   const patientName = `${a.patient.lastName} ${a.patient.firstName}`;
+  // Templates about an appointment only make sense before it takes place (or for a cancellation).
+  const canWhatsapp = can(me, 'communications.send') && Boolean(messaging.data?.whatsappEnabled) && (isFuture || a.status === 'CANCELLED');
 
   const rows: [string, React.ReactNode][] = [
     [t('appointments.date'), <span key="d" className="tabular" dir="ltr">{formatIsoDay(a.date, true)} · {a.startTime}–{a.endTime}</span>],
@@ -112,7 +117,7 @@ export function AppointmentDetailsDialog({ appointment, onClose, onEdit }: Props
 
   return (
     <>
-      <Dialog open={!cancelOpen && !noShowOpen} onOpenChange={(o) => !o && onClose()}>
+      <Dialog open={!cancelOpen && !noShowOpen && !whatsappOpen} onOpenChange={(o) => !o && onClose()}>
         <DialogContent closeLabel={t('common.close')} className="max-w-lg" aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>{t('appointments.detailsTitle')}</DialogTitle>
@@ -166,6 +171,11 @@ export function AppointmentDetailsDialog({ appointment, onClose, onEdit }: Props
               )}
             </div>
             <div className="flex flex-wrap gap-2">
+              {canWhatsapp && (
+                <Button size="sm" variant="ghost" onClick={() => setWhatsappOpen(true)}>
+                  <MessageCircle /> {t('communications.sendWhatsapp')}
+                </Button>
+              )}
               {can(me, 'patients.view') && (
                 <Button size="sm" variant="ghost" asChild>
                   <Link href={`/patients/${a.patient.id}`}>
@@ -204,6 +214,13 @@ export function AppointmentDetailsDialog({ appointment, onClose, onEdit }: Props
         </DialogContent>
       </Dialog>
 
+      <SendTemplateDialog
+        open={whatsappOpen}
+        onOpenChange={setWhatsappOpen}
+        patientId={a.patient.id}
+        appointmentId={a.id}
+        defaultPurpose={a.status === 'CANCELLED' ? 'APPOINTMENT_CANCELLATION' : 'APPOINTMENT_REMINDER'}
+      />
       <ConfirmDialog
         open={noShowOpen}
         onOpenChange={setNoShowOpen}

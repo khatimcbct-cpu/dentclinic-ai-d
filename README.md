@@ -6,10 +6,11 @@ Each clinic runs **its own installation** (web front-end + API + MySQL database)
 hosting or a VPS. Patient data stays in the clinic's database. A future central licence server
 (Phase 7) will never receive patient data.
 
-> **Status: Phase 2 (patients and scheduling) complete.** Phase 1 delivered authentication, users, roles
-> and permissions, clinic settings, branches, audit log, first-run setup and dashboard. Phase 2 adds the
-> patient CRM, practitioners, rooms, appointment types and the appointment calendar. WhatsApp, the AI
-> receptionist, telephony, marketing and finance come in later phases (see `CHANGELOG.md`).
+> **Status: Phase 3 (WhatsApp and communications) complete.** Phase 1 delivered authentication, users, roles
+> and permissions, clinic settings, branches, audit log, first-run setup and dashboard. Phase 2 added the
+> patient CRM, practitioners, rooms, appointment types and the appointment calendar. Phase 3 adds WhatsApp
+> messaging, automatic appointment messages, the communication history and notifications. The AI receptionist,
+> telephony, marketing and finance come in later phases (see `CHANGELOG.md`).
 
 ## Features (Phase 1)
 
@@ -33,6 +34,15 @@ hosting or a VPS. Patient data stays in the clinic's database. A future central 
 - Booking with server-side conflict detection on practitioner, room and patient, safe under concurrent requests
 - Status workflow: scheduled → confirmed → arrived → in progress → completed, plus cancellation (with reason) and no-show (only once the start time has passed)
 - Dashboard: active and new patients, today's appointments, appointments per day, today's agenda
+
+## Features (Phase 3)
+
+- WhatsApp Business Platform (Meta Cloud API), disabled by default: credentials stored encrypted, connection test against the real API, webhook with signature verification
+- Automatic appointment confirmation, reminder (configurable delay) and cancellation notice, only for patients who gave WhatsApp consent, using templates approved by Meta in the patient's language; obsolete messages (rescheduled or cancelled appointment, consent withdrawn) are cancelled instead of sent
+- Communications inbox: conversations per patient and for unknown numbers, unread replies, free-text replies within WhatsApp's 24-hour window, approved templates otherwise, delivery and read receipts, provider errors shown as received
+- Contact log for phone calls and visits at the desk; communication history on the patient record; send a template from an appointment
+- In-app notifications for new messages and failed sends; WhatsApp figures on the dashboard
+- Message content limited to administrative data (no visit reason or notes); `pnpm messaging:run` for cron on hosts that suspend idle processes
 
 ## Stack
 
@@ -81,6 +91,7 @@ documentation         Architecture, installation, deployment, security and opera
 | `pnpm test:e2e` | API end-to-end tests against a real MySQL `*_test` database |
 | `pnpm db:migrate` / `pnpm db:status` | Apply migrations / show migration status |
 | `pnpm setup:admin` | Create the clinic and first administrator from the shell |
+| `pnpm messaging:run` | Run one WhatsApp sending pass (for cron on shared hosting) |
 
 ## Documentation
 

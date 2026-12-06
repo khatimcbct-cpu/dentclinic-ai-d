@@ -23,6 +23,8 @@ export async function createApp(config: AppConfig): Promise<INestApplication> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(config), {
     logger: LOG_LEVELS[config.LOG_LEVEL],
     bodyParser: true,
+    // Raw body kept for webhook signature verification (WhatsApp).
+    rawBody: true,
   });
   app.set('trust proxy', config.TRUST_PROXY);
   app.disable('x-powered-by');

@@ -23,6 +23,7 @@ import { useI18n } from '@/lib/i18n';
 import { can, useSession } from '@/lib/session';
 import { LanguageSwitcher } from './language-switcher';
 import { Logo } from './logo';
+import { NotificationsBell } from './notifications-bell';
 import { ADMIN_NAV, CLINIC_NAV, MAIN_NAV, UPCOMING, type NavItem } from './nav';
 import { ThemeToggle } from './theme-toggle';
 
@@ -35,7 +36,9 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const clinic = visible(CLINIC_NAV);
 
   const link = (item: NavItem) => {
-    const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+    const matches = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+    // The most specific entry wins (/settings/whatsapp does not also highlight /settings).
+    const active = matches(item.href) && ![...MAIN_NAV, ...CLINIC_NAV, ...ADMIN_NAV].some((o) => o.href.length > item.href.length && matches(o.href));
     return (
       <li key={item.href}>
         <Link
@@ -186,6 +189,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Logo className="[&>span]:hidden sm:[&>span]:inline" />
           </div>
           <div className="ms-auto flex items-center gap-1">
+            <NotificationsBell />
             <LanguageSwitcher />
             <ThemeToggle />
             <UserMenu />

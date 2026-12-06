@@ -48,6 +48,8 @@ export interface DashboardSummary {
     /** Next appointments of the day (not yet completed). */
     agenda: AppointmentDto[];
   } | null;
+  /** null when the user lacks `communications.view`. WhatsApp messages in the period (all branches). */
+  messaging: { enabled: boolean; sent: number; delivered: number; read: number; failed: number; received: number } | null;
   setupChecklist: { key: string; done: boolean }[];
   modules: DashboardModuleStatus[];
 }

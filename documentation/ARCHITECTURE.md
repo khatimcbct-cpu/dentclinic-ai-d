@@ -44,13 +44,31 @@ Request pipeline:
 5. `StandardSchemaValidationPipe`: request bodies, queries and params are validated with the shared Zod schemas (`@Body({ schema })`).
 6. `HttpExceptionFilter`: all errors are returned as `{ statusCode, code, message, issues? }`. `code` is a translation key (`errors.*`) shown by the front-end in the user's language. Prisma constraint errors are mapped to 409/404 responses.
 
-Modules: `auth`, `setup`, `users`, `roles`, `settings`, `branches`, `audit`, `dashboard`, `reference`, `health`, and from Phase 2 `patients`, `practitioners`, `resources` (rooms and appointment types) and `appointments`.
+Modules: `auth`, `setup`, `users`, `roles`, `settings`, `branches`, `audit`, `dashboard`, `reference`, `health`, and from Phase 2 `patients`, `practitioners`, `resources` (rooms and appointment types) and `appointments`, and from Phase 3 `communications` (WhatsApp client, settings and templates, message queue and worker, webhook, conversations, notifications).
 
 Conventions:
 
 - Services own business rules and run multi-step writes in Prisma transactions.
 - Audit entries are written in the same transaction as the change they describe.
 - Branch scoping: users with `allBranches = false` only see the branches assigned to them. The scope is combined with other filters using `AND`, never by object spread.
+
+### Messaging (Phase 3)
+
+```
+appointment created / cancelled ─┐
+reminder scan (every minute) ────┼─► messages (QUEUED) ─► worker claims (SENDING) ─► Graph API ─► SENT / FAILED / retry
+manual template / free text ─────┘                                                   ▲
+Meta webhook (signed) ─► statuses (DELIVERED, READ, failed) and inbound messages ─────┘─► notifications
+```
+
+- The worker runs in the API process (`MESSAGING_WORKER`); `pnpm messaging:run` performs the same pass from cron
+  for hosts that suspend idle processes. Claims are atomic, so both can run.
+- Before sending, an automatic message is checked again: appointment still at the same time (the `dedupe_key`
+  contains the start time), status unchanged, consent still given. Otherwise it is cancelled, not sent.
+- Temporary errors (HTTP 5xx/429, Meta throttling codes) are retried up to 3 attempts with growing delays.
+  Messages stuck in `SENDING` for 10 minutes are marked failed as interrupted, never resent blindly.
+- Free text is only allowed within 24 hours of the patient's last message, as required by WhatsApp; outside it,
+  only approved templates can be sent.
 
 ## Web (Next.js)
 
@@ -64,6 +82,8 @@ Conventions:
 ## Data protection boundaries
 
 - Patient data never leaves the clinic installation by default. Phase 2 stores patients and appointments locally only.
+- WhatsApp (Phase 3, opt-in) sends the patient's phone number and administrative message text to Meta's Cloud API.
+  Clinical fields are excluded by design (see SECURITY.md).
 - Future AI features (Phase 4) must minimise and pseudonymise data before any external call, and be disabled until the clinic explicitly configures them.
 - The future licence server only exchanges the installation ID, licence key, version and technical status. It uses signed licence tokens verified offline, with a grace period.
 
@@ -73,7 +93,7 @@ Conventions:
 |---|---|
 | 1 ✅ | Foundation: auth, RBAC, settings, branches, audit, setup, dashboard, i18n |
 | 2 ✅ | Patient CRM, practitioners, branches, rooms, appointment types, appointment calendar |
-| 3 | WhatsApp, notifications, communication history |
+| 3 ✅ | WhatsApp, notifications, communication history |
 | 4 | AI receptionist, AI provider integration, voice processing, scheduling tools (FR/AR/Darija) |
 | 5 | Telephony, marketing, follow-up automation |
 | 6 | Financial management (billing, payments: cash/CIB/EDAHABIA/CCP/transfer), analytics, reports |

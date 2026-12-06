@@ -9,6 +9,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { AppointmentsModule } from './modules/appointments/appointments.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { CommunicationsModule } from './modules/communications/communications.module.js';
 import { BranchesModule } from './modules/branches/branches.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 import { PatientsModule } from './modules/patients/patients.module.js';
@@ -46,6 +47,7 @@ export class AppModule {
         PractitionersModule,
         ResourcesModule,
         AppointmentsModule,
+        CommunicationsModule,
         DashboardModule,
         SystemModule,
       ],

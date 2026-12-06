@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] — 2026-12-06 — Phase 3: WhatsApp, notifications and communication history
+
+### Added
+- Migration `20261206093608_phase3_communications`: `whatsapp_config` (single row), `message_templates`, `messages`, `notifications`.
+- WhatsApp Business Platform integration through Meta's Cloud API (`WHATSAPP_GRAPH_URL`): template and text sending, connection test that reads the phone number with the stored credentials, provider errors stored verbatim. Off by default.
+- Administration › WhatsApp: credentials (access token and app secret encrypted with AES-256-GCM, never returned), automation switches, webhook URL and verify token with copy and regeneration, template management mapped to Meta's `{{n}}` placeholders.
+- Automatic messages: confirmation on booking, reminder N hours before (2–72, default 24; skipped when the confirmation was just sent), cancellation notice. Consent, phone and active template required; content restricted to administrative variables.
+- Message queue in the `messages` table with an in-process worker (`MESSAGING_WORKER`) and the `pnpm messaging:run` CLI for cron; atomic claims, re-check before sending (rescheduled, cancelled, consent withdrawn → cancelled), retries for temporary errors, interrupted sends reported instead of resent.
+- Webhook `/api/v1/webhooks/whatsapp`: verify-token handshake, HMAC-SHA256 signature check on the raw body, delivery/read/failed statuses (never backwards), inbound messages matched to patients by phone, guardian or secondary phone, duplicates ignored.
+- Communications inbox (`/communications`): conversations with search, unread counts, thread with receipts, free text within the 24-hour window, template dialog, contact log (phone, in person, other). Communication card on the patient record; WhatsApp button in the appointment details.
+- Notifications (new message, failed send) with a header bell, unread badge and polling.
+- Dashboard: WhatsApp messages sent, delivered, read, received and failed over the period.
+- 3 permissions: `communications.view`, `communications.send`, `communications.configure`, granted to the matching system roles on upgrade. Audit actions for settings, tests, templates, sent messages and logged contacts.
+- Nginx: `/api/v1/webhooks/` served without the per-IP rate limit.
+- Tests: signature and schema unit tests, 20 end-to-end tests against a local fake Graph API (secrets, connection test, templates, consent, reminders, reschedule, cancellation, retries and failures, webhook verification and signatures, inbound matching, 24-hour window, permissions, dashboard).
+
+### Changed
+- Conversation search accepts local phone formats (`0770 …`).
+- The dashboard module list marks WhatsApp as available.
+
 ## [0.2.0] — 2026-12-06 — Phase 2: Patients and scheduling
 
 ### Added

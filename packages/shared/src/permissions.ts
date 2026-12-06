@@ -80,6 +80,10 @@ export const PERMISSION_DEFINITIONS = define([
   { key: 'appointments.create', module: 'appointments', sensitive: false, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'DENTIST', 'BRANCH_MANAGER'] },
   { key: 'appointments.update', module: 'appointments', sensitive: false, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'DENTIST', 'BRANCH_MANAGER'] },
   { key: 'appointments.cancel', module: 'appointments', sensitive: false, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'DENTIST', 'BRANCH_MANAGER'] },
+  // Communications (WhatsApp messages and contact log contain personal data: sensitive)
+  { key: 'communications.view', module: 'communications', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'DENTIST', 'BRANCH_MANAGER'] },
+  { key: 'communications.send', module: 'communications', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'BRANCH_MANAGER'] },
+  { key: 'communications.configure', module: 'communications', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
   // Audit
   { key: 'audit.view', module: 'audit', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
 ]);
