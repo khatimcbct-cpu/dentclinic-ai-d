@@ -47,12 +47,45 @@ for (const stream of [process.stdout, process.stderr]) {
     return write(chunk, ...rest);
   };
 }
+function usage() {
+  let threads = '?';
+  try {
+    threads = /Threads:\s+(\d+)/.exec(fs.readFileSync('/proc/self/status', 'utf8'))[1];
+  } catch {
+    /* not Linux */
+  }
+  const mb = (n) => Math.round(n / 1048576);
+  const m = process.memoryUsage();
+  return `rss=${mb(m.rss)}MB heap=${mb(m.heapUsed)}MB threads=${threads} uptime=${Math.round(process.uptime())}s`;
+}
+for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP', 'SIGUSR1', 'SIGUSR2']) {
+  process.on(sig, () => {
+    console.error(`${new Date().toISOString()} received ${sig} (${usage()}), exiting`);
+    process.exit(0);
+  });
+}
+process.on('exit', (code) => console.error(`${new Date().toISOString()} exit code ${code} (${usage()})`));
+// Heartbeat: shows in app.log how long each process lives and how much it uses. A process that
+// disappears without "received SIG…" or "exit" was killed by the host (memory/process limits).
+setInterval(() => console.error(`${new Date().toISOString()} alive ${usage()}`), 60_000).unref();
 process.on('uncaughtException', (err) => console.error('Uncaught exception:', err));
 process.on('unhandledRejection', (err) => console.error('Unhandled rejection:', err));
-console.error(`\n=== ${new Date().toISOString()} DentClinic starting (Node ${process.version}, pid ${process.pid}) ===`);
+console.error(
+  `\n=== ${new Date().toISOString()} DentClinic starting (Node ${process.version}, pid ${process.pid}, ` +
+    `NODE_OPTIONS=${process.env.NODE_OPTIONS || '-'}, UV_THREADPOOL_SIZE=${process.env.UV_THREADPOOL_SIZE || '-'}) ===`,
+);
 
 // Human-readable start-up progress, shown by /api/v1/health while starting.
 const step = { web: 'démarrage du site…', api: "démarrage de l'API…" };
+
+// Requests that arrive while starting wait for the part they need (up to WAIT_MS) instead of
+// failing: the host may start a fresh process for any request.
+const WAIT_MS = 45_000;
+let markApi;
+let markWeb;
+const apiSettled = new Promise((r) => (markApi = r));
+const webSettled = new Promise((r) => (markWeb = r));
+const within = (p) => Promise.race([p, new Promise((r) => setTimeout(r, WAIT_MS))]);
 
 let api; // request handler once ready
 let apiError; // { hint } if the API failed to start
@@ -81,9 +114,11 @@ const STARTING_PAGE =
   '<title>Démarrage…</title><body style="font-family:sans-serif;text-align:center;padding:4rem">' +
   "<h1>DentClinic AI DZ démarre…</h1><p>Le premier démarrage peut prendre jusqu'à une minute. Cette page se recharge seule.</p></body></html>";
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   const url = req.url || '/';
-  if (url === '/api' || url.startsWith('/api/')) {
+  const isApi = url === '/api' || url.startsWith('/api/');
+  if (isApi ? !api && !apiError : !web && !webError) await within(isApi ? apiSettled : webSettled);
+  if (isApi) {
     if (api) return api(req, res);
     if (apiError) {
       return sendJson(res, 503, { status: 'error', code: 'errors.internal', message: apiError.hint, log: 'dentclinic/storage/app.log' });
@@ -122,10 +157,12 @@ server.listen(port, () => console.log(`DentClinic listening (${port})`));
   await app.prepare();
   web = app.getRequestHandler();
   step.web = 'prêt';
-  console.log('Web ready');
+  markWeb();
+  console.log(`Web ready (${usage()})`);
 })().catch((err) => {
   webError = err;
   step.web = `erreur : ${err && err.message}`;
+  markWeb();
   console.error('Web failed to start:', err);
 });
 
@@ -138,9 +175,11 @@ import(pathToFileURL(path.join(ROOT, 'api', 'dist', 'handler.js')).href)
   .then((handler) => {
     api = handler;
     step.api = 'prêt';
-    console.log('API ready');
+    markApi();
+    console.log(`API ready (${usage()})`);
   })
   .catch((err) => {
     apiError = { hint: hintFor(err && err.message) };
+    markApi();
     console.error('API failed to start:', err);
   });
