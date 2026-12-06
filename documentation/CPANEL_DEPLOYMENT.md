@@ -32,7 +32,7 @@ infrastructure/scripts/build-release.sh
 ```
 
 The script produces `release/dentclinic-<version>.tar.gz` (about 200 MB), containing `api/`, `web/`, `cpanel/`,
-`migrator/`, `migrate.sh`, `.env.example` and `infrastructure/`. It needs no pnpm and no build step on the server.
+`migrator/`, `install.sh`, `migrate.sh`, `LISEZ-MOI-CPANEL.txt`, `.env.example` and `infrastructure/`. It needs no pnpm and no build step on the server.
 
 ## 3. Create the database
 
@@ -46,6 +46,23 @@ Upload the `.tar.gz` to `/home/cpuser/` with *File Manager* and use **Extract**,
 
 > **Upload the archive, not the unpacked folder.** The web server relies on symbolic links that FTP
 > uploads and zip files do not preserve.
+
+## 5–6. Guided installer (recommended)
+
+In the cPanel *Terminal*:
+
+```bash
+cd ~/dentclinic && bash install.sh
+```
+
+The script finds a Node.js 22.12+ binary (cPanel's `/opt/alt/alt-nodejs*`, `/opt/cpanel/ea-nodejs*` or
+`~/nodevenv`), asks for the domain and the MySQL database, user and password, and generates
+`APP_ENCRYPTION_KEY`. It writes `.env` with mode 600, URL-encoding the credentials, and creates `storage/`
+with mode 700. It then applies the migrations and prints the exact *Setup Node.js App* values and the cron
+line for steps 7–9. If run again, it keeps the existing `.env` unless you choose to replace it, and backs
+up the old file when you do. `LISEZ-MOI-CPANEL.txt` in the package is a short French guide.
+
+To configure by hand instead, follow steps 5 and 6.
 
 ## 5. Configure `.env`
 

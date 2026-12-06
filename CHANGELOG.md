@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- `install.sh` in the release package: a guided installer. It asks for the domain and the MySQL credentials,
+  generates the encryption key and writes `.env` (mode 600). It then runs the migrations and prints the
+  cPanel *Setup Node.js App* values and the cron line.
+- `LISEZ-MOI-CPANEL.txt`: a short French cPanel guide included in the package.
+
+### Changed
+- `migrate.sh` honours `NODE_BIN`, so it works without activating the cPanel Node.js environment.
+
 ## [0.4.0] — 2026-12-06 — Phase 4: AI receptionist
 
 ### Added

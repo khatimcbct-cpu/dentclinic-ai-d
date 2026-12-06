@@ -8,6 +8,7 @@ if [[ -z "${DATABASE_URL:-}" && -f "$ROOT/.env" ]]; then
 fi
 : "${DATABASE_URL:?DATABASE_URL is not set (export it or create .env in the release root)}"
 export DATABASE_URL
+NODE_BIN="${NODE_BIN:-node}"
 cd "$ROOT/migrator"
-if [[ "${1:-deploy}" == "status" ]]; then exec node node_modules/prisma/build/index.js migrate status; fi
-exec node node_modules/prisma/build/index.js migrate deploy
+if [[ "${1:-deploy}" == "status" ]]; then exec "$NODE_BIN" node_modules/prisma/build/index.js migrate status; fi
+exec "$NODE_BIN" node_modules/prisma/build/index.js migrate deploy

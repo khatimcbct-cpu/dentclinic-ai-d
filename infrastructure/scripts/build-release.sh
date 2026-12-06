@@ -11,7 +11,8 @@
 #   cpanel/     Passenger startup files (cpanel/api/app.cjs, cpanel/web/app.cjs)
 #   migrator/   Prisma CLI + migrations (used by migrate.sh; can be deleted after migrating)
 #   infrastructure/  backup, restore, Nginx and systemd files
-#   migrate.sh  .env.example
+#   install.sh  guided installer (writes .env, runs migrations, prints the cPanel values)
+#   migrate.sh  .env.example  LISEZ-MOI-CPANEL.txt
 #
 # NOTE: API_INTERNAL_URL is baked into the web build. Export it before running this script if
 # the API will not listen on http://127.0.0.1:4000 (e.g. on cPanel, where Passenger assigns ports).
@@ -47,6 +48,9 @@ cp infrastructure/cpanel/api-app.cjs "$OUT/cpanel/api/app.cjs"
 cp infrastructure/cpanel/web-app.cjs "$OUT/cpanel/web/app.cjs"
 cp -r infrastructure/backup infrastructure/vps "$OUT/infrastructure/"
 cp infrastructure/scripts/migrate.sh "$OUT/migrate.sh"
+cp infrastructure/scripts/install.sh "$OUT/install.sh"
+cp infrastructure/cpanel/LISEZ-MOI-CPANEL.txt "$OUT/LISEZ-MOI-CPANEL.txt"
+chmod +x "$OUT/migrate.sh" "$OUT/install.sh"
 cp .env.example "$OUT/.env.example"
 cp README.md CHANGELOG.md "$OUT/"
 

@@ -1,0 +1,66 @@
+DENTCLINIC AI DZ — INSTALLATION SUR CPANEL (guide rapide)
+===========================================================
+
+Il faut : cPanel avec « Setup Node.js App » et Node.js 22.12 ou plus récent,
+MySQL 8 / MariaDB 10.6+, le SSL (HTTPS) actif sur le domaine, et le Terminal cPanel.
+Si Node.js 22 n'est pas proposé, demandez-le à votre hébergeur.
+
+
+ÉTAPE 1 — Base de données  (cPanel › Bases de données MySQL®)
+  1. Créez une base (ex. dentclinic → cPanel la nomme cpuser_dentclinic).
+  2. Créez un utilisateur avec un mot de passe long. Notez-le.
+  3. Ajoutez l'utilisateur à la base avec TOUS LES PRIVILÈGES.
+
+
+ÉTAPE 2 — Fichiers  (cPanel › Gestionnaire de fichiers)
+  1. Ouvrez votre dossier personnel (/home/cpuser), PAS public_html.
+  2. Téléversez le fichier dentclinic-X.Y.Z.tar.gz, clic droit › Extract.
+  3. Renommez le dossier dentclinic-X.Y.Z en : dentclinic
+  Important : téléversez l'archive .tar.gz telle quelle (pas de zip, pas de FTP du dossier).
+
+
+ÉTAPE 3 — Installateur  (cPanel › Terminal)
+  Tapez :
+      cd ~/dentclinic
+      bash install.sh
+
+  Il demande le domaine, le nom de la base, l'utilisateur et le mot de passe MySQL.
+  Il crée le fichier .env et la clé de chiffrement, crée les tables, puis AFFICHE
+  les valeurs exactes à saisir aux étapes 4 et 6. Gardez cette fenêtre ouverte.
+
+  Gardez une copie privée de la ligne APP_ENCRYPTION_KEY du fichier .env :
+  sans elle, les clés WhatsApp / OpenAI enregistrées ne peuvent plus être lues.
+
+
+ÉTAPE 4 — Applications  (cPanel › Setup Node.js App › CREATE APPLICATION, 2 fois)
+  Recopiez les valeurs affichées par l'installateur :
+
+                     API                         Web
+  Node.js version    22.x                        22.x
+  Application mode   Production                  Production
+  Application root   dentclinic/cpanel/api       dentclinic/cpanel/web
+  Application URL    votre-domaine / api         votre-domaine / (vide)
+  Startup file       app.cjs                     app.cjs
+
+  Ne cliquez PAS sur « Run NPM Install ». Démarrez les deux applications.
+
+
+ÉTAPE 5 — Vérification et premier compte
+  1. Ouvrez https://votre-domaine/api/v1/health  →  doit afficher "status":"ok"
+  2. Ouvrez https://votre-domaine/setup
+  3. Le code d'installation est dans le fichier dentclinic/storage/setup-token.txt
+  4. Créez la clinique et le compte administrateur, puis supprimez setup-token.txt.
+
+
+ÉTAPE 6 — Tâche Cron  (cPanel › Tâches Cron, si vous utilisez WhatsApp)
+  Ajoutez la ligne affichée par l'installateur (toutes les 5 minutes).
+
+
+EN CAS DE PROBLÈME
+  - /api/v1/health affiche « errors.notFound » : l'hébergeur coupe le préfixe /api.
+    Voir documentation/CPANEL_DEPLOYMENT.md (section 8) : API sur un sous-domaine.
+  - Page blanche ou erreur 503 : consultez stderr.log dans dentclinic/cpanel/api
+    et dentclinic/cpanel/web, puis redémarrez l'application.
+  - Mise à jour plus tard : sauvegardez la base et le fichier .env, extrayez la
+    nouvelle version, recopiez .env et storage/, puis relancez : bash install.sh
+    (répondez « N » pour garder le .env existant).
