@@ -61,3 +61,20 @@ and stored encrypted with `APP_ENCRYPTION_KEY`. It is never sent to the browser.
 
 `BACKUP_DIR` (default `./backups`), `BACKUP_RETENTION_DAYS` (default `30`), `BACKUP_GPG_RECIPIENT`
 (optional; encrypts archives with this GPG public key).
+
+## Release packages: `config.env` and start-up defaults
+
+In a release package (detected by its `api/migrations` folder), the API also reads `<install>/config.env`
+after `.env`. That file is meant to be edited in a web file manager: its parser keeps `#`, `$` and spaces in
+values. Explicit values (process environment, `.env`) always take precedence. The API then applies:
+
+| Variable | Default in a release package |
+|---|---|
+| `NODE_ENV` | `production` |
+| `COOKIE_SECURE` | `true` |
+| `STORAGE_DIR` | `<install>/storage` |
+| `DATABASE_URL` | built from `DB_HOST` (default `localhost`), `DB_PORT` (default `3306`), `DB_NAME`, `DB_USER`, `DB_PASSWORD`, URL-encoded |
+| `APP_ENCRYPTION_KEY` | read from `STORAGE_DIR/encryption.key`, generated there (mode 600) on first start |
+| `AUTO_MIGRATE` | `true`: pending migrations are applied before the API listens; `false` to run `./migrate.sh` by hand |
+
+`APP_URL` must be set; the API refuses to start with the placeholder value of `config.env`.

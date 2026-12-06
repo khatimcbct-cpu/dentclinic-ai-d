@@ -7,7 +7,7 @@ import {
   type setupSchema,
 } from '@dentclinic/shared';
 import { randomUUID } from 'node:crypto';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { z } from 'zod';
 import { APP_CONFIG, type AppConfig } from '../../config/env.js';
@@ -40,7 +40,7 @@ export class SetupService implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
-    const result = await syncReferenceData(this.prisma);
+    const result = await this.syncWithRetry();
     if (result.permissionsCreated.length || result.rolesCreated.length) {
       this.logger.log(
         `Reference data synchronised (+${result.permissionsCreated.length} permissions, +${result.rolesCreated.length} roles)`,
@@ -58,21 +58,70 @@ export class SetupService implements OnApplicationBootstrap {
     return path.resolve(this.config.STORAGE_DIR, 'setup-token.txt');
   }
 
+  /**
+   * Several API processes can start at the same moment (Passenger on cPanel, a restart under
+   * load): they then race to create the same reference rows. The sync is idempotent, so a unique
+   * violation just means another process created the row first: run it again.
+   */
+  private async syncWithRetry(attempt = 1): ReturnType<typeof syncReferenceData> {
+    try {
+      return await syncReferenceData(this.prisma);
+    } catch (e) {
+      if ((e as { code?: string }).code !== 'P2002' || attempt >= 5) throw e;
+      await new Promise((r) => setTimeout(r, 100 * attempt));
+      return this.syncWithRetry(attempt + 1);
+    }
+  }
+
+  /**
+   * The token file is the single source of truth, so the token stays the same across restarts
+   * (Passenger stops idle processes and starts new ones at any time) and across processes that
+   * start together: the first one creates the file exclusively, the others read it.
+   */
   private async issueSetupToken(): Promise<void> {
-    const token = this.config.SETUP_TOKEN || randomToken(24);
-    await this.prisma.systemState.upsert({
-      where: { key: TOKEN_KEY },
-      create: { key: TOKEN_KEY, value: sha256(token) },
-      update: { value: sha256(token) },
-    });
     if (this.config.SETUP_TOKEN) {
+      await this.storeTokenHash(this.config.SETUP_TOKEN);
       this.logger.warn('Setup required: open /setup and use the SETUP_TOKEN from the environment.');
       return;
     }
-    await mkdir(path.dirname(this.tokenFile()), { recursive: true, mode: 0o700 });
-    await writeFile(this.tokenFile(), `${token}\n`, { mode: 0o600 });
-    this.logger.warn(`Setup required: open /setup with the one-time token stored in ${this.tokenFile()}`);
+    const file = this.tokenFile();
+    await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+    let token = await this.readTokenFile();
+    if (!token) {
+      const fresh = randomToken(24);
+      try {
+        await writeFile(file, `${fresh}\n`, { mode: 0o600, flag: 'wx' });
+        token = fresh;
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+        token = await this.readTokenFile(10); // another process is writing it
+      }
+    }
+    if (!token) throw new Error(`Unreadable setup token file: ${file}`);
+    await this.storeTokenHash(token);
+    this.logger.warn(`Setup required: open /setup with the one-time token stored in ${file}`);
     this.logger.warn(`Setup token: ${token}`);
+  }
+
+  /** The token in the file, or undefined if absent or not (yet) complete. */
+  private async readTokenFile(retries = 0): Promise<string | undefined> {
+    for (let i = 0; ; i++) {
+      const value = (await readFile(this.tokenFile(), 'utf8').catch(() => '')).trim();
+      if (value.length >= 24) return value;
+      if (i >= retries) return undefined;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+
+  private async storeTokenHash(token: string): Promise<void> {
+    const value = sha256(token);
+    try {
+      await this.prisma.systemState.upsert({ where: { key: TOKEN_KEY }, create: { key: TOKEN_KEY, value }, update: { value } });
+    } catch (e) {
+      // Two processes inserting at once: the row now exists, so update it.
+      if ((e as { code?: string }).code !== 'P2002') throw e;
+      await this.prisma.systemState.update({ where: { key: TOKEN_KEY }, data: { value } });
+    }
   }
 
   private async assertToken(token: string): Promise<void> {

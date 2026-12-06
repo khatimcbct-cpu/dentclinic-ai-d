@@ -8,7 +8,12 @@ All notable changes to this project are documented here. Versions follow [Semant
 - `install.sh` in the release package: a guided installer. It asks for the domain and the MySQL credentials,
   generates the encryption key and writes `.env` (mode 600). It then runs the migrations and prints the
   cPanel *Setup Node.js App* values and the cron line.
-- `LISEZ-MOI-CPANEL.txt`: a short French cPanel guide included in the package.
+- `LISEZ-MOI-CPANEL.txt`: a short French cPanel guide included in the package, written for installs
+  without a terminal.
+- Install without a terminal. Fill four lines of `config.env` in cPanel's File Manager. The API then
+  applies the production defaults, builds `DATABASE_URL`, generates the encryption key into
+  `storage/encryption.key` and applies pending migrations at start-up (`AUTO_MIGRATE`). See
+  ENVIRONMENT_VARIABLES.md.
 
 ### Changed
 - The release package drops from about 163 MB to about 24 MB.
@@ -17,6 +22,12 @@ All notable changes to this project are documented here. Versions follow [Semant
     database it migrates is seen as up to date by the Prisma CLI. The schema is identical to one built by
     `prisma migrate deploy`.
   - Unused query compilers for other databases, source maps, TypeScript and the musl sharp build are pruned.
+### Fixed
+- API processes starting together (Passenger) no longer crash on duplicate reference data. The setup
+  token stays the same across restarts and processes: the token file is the source of truth, created
+  exclusively by the first process.
+
+### Changed (packaging)
 - `migrate.sh` honours `NODE_BIN`, so it works without activating the cPanel Node.js environment.
 
 ## [0.4.0] — 2026-12-06 — Phase 4: AI receptionist

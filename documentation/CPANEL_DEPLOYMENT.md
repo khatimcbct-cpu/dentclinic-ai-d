@@ -32,7 +32,7 @@ infrastructure/scripts/build-release.sh
 ```
 
 The script produces `release/dentclinic-<version>.tar.gz` (about 25 MB), containing `api/` (with `api/migrations/`), `web/`, `cpanel/`,
-`install.sh`, `migrate.sh`, `LISEZ-MOI-CPANEL.txt`, `.env.example` and `infrastructure/`. It needs no pnpm and no build step on the server.
+`config.env`, `install.sh`, `migrate.sh`, `LISEZ-MOI-CPANEL.txt`, `.env.example` and `infrastructure/`. It needs no pnpm and no build step on the server.
 
 ## 3. Create the database
 
@@ -47,7 +47,25 @@ Upload the `.tar.gz` to `/home/cpuser/` with *File Manager* and use **Extract**,
 > **Upload the archive, not the unpacked folder.** The web server relies on symbolic links that FTP
 > uploads and zip files do not preserve.
 
-## 5–6. Guided installer (recommended)
+## 5–6. Configure without a terminal (simplest)
+
+Edit `dentclinic/config.env` in *File Manager* (right-click › Edit) and fill `APP_URL`, `DB_NAME`, `DB_USER` and
+`DB_PASSWORD`, then go straight to step 7. On start-up, a release package then:
+
+- reads `config.env` with a forgiving parser. `#`, `$` and spaces in a value are kept, so the password needs
+  no quoting or URL-encoding. The API sets the file's mode to 600;
+- defaults `NODE_ENV=production`, `COOKIE_SECURE=true` and `STORAGE_DIR=<install>/storage`, and builds
+  `DATABASE_URL` from the `DB_*` values;
+- generates `APP_ENCRYPTION_KEY` once into `storage/encryption.key` (mode 600) when none is configured.
+  **Download a copy of that file**: without it, saved WhatsApp/OpenAI credentials cannot be decrypted;
+- applies pending migrations before listening. It uses the `prisma_migrate` advisory lock, so processes that
+  start together wait for each other. Set `AUTO_MIGRATE=false` to run `./migrate.sh` by hand instead;
+- refuses to start with a clear message (in `cpanel/api/stderr.log`) while a required `config.env` line is
+  empty.
+
+Values in `.env` or in the application's environment variables take precedence over `config.env`.
+
+## 5–6. Guided installer (with terminal)
 
 In the cPanel *Terminal*:
 
@@ -148,6 +166,11 @@ Delete `setup-token.txt` afterwards.
    themselves. Running both the cron job and the in-process worker is safe.
 
 ## No terminal access
+
+Use `config.env` (section 5–6 above): migrations and the encryption key are then handled at start-up, and
+the setup token is in `storage/setup-token.txt`, readable in File Manager. It stays the same across restarts
+until setup is completed. For the WhatsApp cron job, prefix the command with the `source …/activate`
+line shown at the top of *Setup Node.js App*. Older alternatives:
 
 - **Migrations:** under *Remote MySQL®*, allow the build machine's IP, then run `pnpm db:migrate` from the build machine with `DATABASE_URL` pointing to the cPanel host. Remove the remote access afterwards.
 - **Setup token:** set a long random `SETUP_TOKEN` in the API application's environment variables, restart it, complete `/setup`, then remove the variable.

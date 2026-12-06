@@ -110,13 +110,17 @@ export async function runMigrations(opts: {
   dir: string;
   mode: 'deploy' | 'status';
   log?: (line: string) => void;
+  /** How long to wait for another runner to finish, in seconds (default 10). */
+  lockTimeout?: number;
 }): Promise<MigrateResult> {
   const log = opts.log ?? (() => undefined);
   const local = readMigrations(opts.dir);
   const conn = await mariadb.createConnection(connectionOptions(opts.url));
   try {
     // Same advisory lock name as Prisma, so two runners (or Prisma and this) never overlap.
-    const [lock] = await conn.query<{ l: number | bigint | null }[]>("SELECT GET_LOCK('prisma_migrate', 10) AS l");
+    const [lock] = await conn.query<{ l: number | bigint | null }[]>("SELECT GET_LOCK('prisma_migrate', ?) AS l", [
+      opts.lockTimeout ?? 10,
+    ]);
     if (Number(lock?.l) !== 1) throw new Error('Another migration is running (lock prisma_migrate is held).');
     try {
       await conn.query(CREATE_TABLE);
