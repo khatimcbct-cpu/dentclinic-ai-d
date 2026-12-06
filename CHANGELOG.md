@@ -22,6 +22,11 @@ All notable changes to this project are documented here. Versions follow [Semant
     database it migrates is seen as up to date by the Prisma CLI. The schema is identical to one built by
     `prisma migrate deploy`.
   - Unused query compilers for other databases, source maps, TypeScript and the musl sharp build are pruned.
+- Single cPanel application (`cpanel/app/app.cjs`), now the recommended layout. One HTTP server sends
+  `/api/*` to the API, mounted as a request handler (`api/dist/handler.js`), and the rest to Next.js. This
+  avoids hosts that route `/api` to the root application. While the API cannot start, `/api/v1/health` explains
+  the cause in plain French. `apps/api/src/start.ts` holds the start-up shared by `main.ts` and `handler.ts`.
+
 ### Fixed
 - API processes starting together (Passenger) no longer crash on duplicate reference data. The setup
   token stays the same across restarts and processes: the token file is the source of truth, created

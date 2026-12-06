@@ -8,7 +8,8 @@
 # Layout:
 #   api/        NestJS API: dist + flat production node_modules
 #   web/        Next.js standalone server (apps/web/server.js) + static assets
-#   cpanel/     Passenger startup files (cpanel/api/app.cjs, cpanel/web/app.cjs)
+#   cpanel/     Passenger startup files: cpanel/app/app.cjs (single application serving web + API),
+#               or cpanel/api/app.cjs + cpanel/web/app.cjs (two applications)
 #   api/migrations  SQL migrations, applied by migrate.sh (api/dist/cli/migrate.js)
 #   infrastructure/  backup, restore, Nginx and systemd files
 #   install.sh  guided installer (writes .env, runs migrations, prints the cPanel values)
@@ -55,7 +56,9 @@ find "$OUT/api" "$OUT/web" -name '*.map' -type f -delete
 # cPanel and VPS hosts use glibc: drop the musl (Alpine) build of sharp's libvips.
 rm -rf "$OUT/web/node_modules/.pnpm/"@img+sharp-libvips-linuxmusl-* "$OUT/web/node_modules/.pnpm/"@img+sharp-linuxmusl-*
 
-mkdir -p "$OUT/cpanel/api" "$OUT/cpanel/web" "$OUT/infrastructure"
+mkdir -p "$OUT/cpanel/app" "$OUT/cpanel/api" "$OUT/cpanel/web" "$OUT/infrastructure"
+# cpanel/app: single application (recommended); cpanel/api + cpanel/web: two-application layout.
+cp infrastructure/cpanel/app.cjs "$OUT/cpanel/app/app.cjs"
 cp infrastructure/cpanel/api-app.cjs "$OUT/cpanel/api/app.cjs"
 cp infrastructure/cpanel/web-app.cjs "$OUT/cpanel/web/app.cjs"
 cp -r infrastructure/backup infrastructure/vps "$OUT/infrastructure/"

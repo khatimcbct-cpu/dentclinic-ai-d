@@ -110,7 +110,28 @@ cd ~/dentclinic && ./migrate.sh          # then ./migrate.sh status → "Databas
 Use the Node.js binary of the version selected in cPanel. The *Setup Node.js App* page shows the command
 to enter its environment (`source /home/cpuser/nodevenv/.../activate`).
 
-## 7. Create the two Node.js applications
+## 7. Create the Node.js application (single application, recommended)
+
+In *Setup Node.js App → Create Application*, create **one** application:
+
+| Field | Value |
+|---|---|
+| Node.js version | 22.x (≥ 22.12) |
+| Application mode | Production |
+| Application root | `dentclinic/cpanel/app` |
+| Application URL | `clinic.example.dz` / *(empty)* |
+| Application startup file | `app.cjs` |
+
+`cpanel/app/app.cjs` runs one HTTP server. It sends `/api/*` to the NestJS API (`api/dist/handler.js`,
+mounted without a port) and everything else to Next.js (as a request handler). The hosting's routing between
+two applications is not involved. Some hosts route `/api` to the root application, and the API then never
+receives requests: the site shows « Une erreur inattendue est survenue » and `/api/v1/health` answers
+`Internal Server Error`. The server listens immediately and shows a "starting" page until both parts are
+ready. If the API cannot start, `/api/v1/health` returns `503` with a plain-French hint (incomplete
+`config.env`, MySQL access denied, unknown database, unreachable host) instead of the raw error, which goes
+to `stderr.log`.
+
+## 7b. Alternative: two Node.js applications
 
 In *Setup Node.js App → Create Application*:
 
@@ -127,7 +148,7 @@ folders because CloudLinux refuses application roots that contain `node_modules`
 
 Start (or restart) both applications.
 
-## 8. Verify routing
+## 8. Verify routing (two-application layout)
 
 ```bash
 curl https://clinic.example.dz/api/v1/health     # {"status":"ok","database":"up",...}

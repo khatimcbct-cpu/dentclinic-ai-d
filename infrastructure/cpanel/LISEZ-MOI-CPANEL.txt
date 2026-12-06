@@ -27,25 +27,31 @@ Si Node.js 22 n'est pas proposé, demandez-le à votre hébergeur.
   puis « Save Changes ». C'est tout : les tables seront créées automatiquement.
 
 
-ÉTAPE 4 — Applications  (cPanel › Setup Node.js App › CREATE APPLICATION, 2 fois)
+ÉTAPE 4 — Application  (cPanel › Setup Node.js App › CREATE APPLICATION, UNE SEULE fois)
 
-                     Application 1 (API)         Application 2 (Web)
-  Node.js version    22.x                        22.x
-  Application mode   Production                  Production
-  Application root   dentclinic/cpanel/api       dentclinic/cpanel/web
-  Application URL    votre-domaine / api         votre-domaine / (vide)
-  Startup file       app.cjs                     app.cjs
+  Node.js version    22.x (ou plus récent)
+  Application mode   Production
+  Application root   dentclinic/cpanel/app
+  Application URL    votre-domaine   (laisser le chemin VIDE)
+  Startup file       app.cjs
 
-  Ne cliquez PAS sur « Run NPM Install ». Cliquez CREATE, puis démarrez (START).
-  Le premier démarrage de l'API prend jusqu'à une minute (création des tables).
+  Ne cliquez PAS sur « Run NPM Install ». Cliquez CREATE, puis START.
+  Une seule application fait tout (site + API).
+  Si vous aviez créé 2 applications (cpanel/api et cpanel/web), supprimez-les d'abord.
 
 
 ÉTAPE 5 — Premier compte
-  1. Ouvrez https://votre-domaine/api/v1/health  →  doit afficher "status":"ok"
+  1. Ouvrez https://votre-domaine/api/v1/health
+       "status":"ok"        → tout fonctionne, continuez.
+       "status":"starting"  → patientez une minute et rechargez.
+       "status":"error"     → le message dit exactement quoi corriger dans config.env ;
+                              corrigez, puis RESTART l'application.
   2. Ouvrez https://votre-domaine/setup
   3. Code d'installation : Gestionnaire de fichiers › dentclinic/storage/setup-token.txt
-     (clic droit › View). Créez la clinique et le compte administrateur.
-  4. Supprimez ensuite setup-token.txt.
+     (clic droit › View). Ou bien choisissez-le : ajoutez dans config.env une ligne
+     SETUP_TOKEN=un-code-de-24-caracteres-minimum, puis RESTART.
+  4. Créez la clinique et le compte administrateur. Supprimez ensuite setup-token.txt
+     (ou la ligne SETUP_TOKEN).
 
 
 ÉTAPE 6 — Sauvegarde de la clé (IMPORTANT)
@@ -58,22 +64,17 @@ Si Node.js 22 n'est pas proposé, demandez-le à votre hébergeur.
 ÉTAPE 7 — Tâche Cron  (cPanel › Tâches Cron, seulement si vous utilisez WhatsApp)
   En haut de la page Setup Node.js App, cPanel affiche une commande qui commence par
   « source /home/cpuser/nodevenv/... ». Ajoutez une tâche « Toutes les 5 minutes » :
-      source /home/cpuser/nodevenv/dentclinic/cpanel/api/22/bin/activate && cd /home/cpuser/dentclinic/api && node dist/cli/messaging-run.js >> /home/cpuser/dentclinic/storage/messaging.log 2>&1
+      source /home/cpuser/nodevenv/dentclinic/cpanel/app/22/bin/activate && cd /home/cpuser/dentclinic/api && node dist/cli/messaging-run.js >> /home/cpuser/dentclinic/storage/messaging.log 2>&1
   (remplacez cpuser par votre nom d'utilisateur et 22 par la version affichée).
 
 
 EN CAS DE PROBLÈME
-  - Erreur ou page 503 : ouvrez dentclinic/cpanel/api/stderr.log (clic droit › View).
-      « Configuration incomplete »    → étape 3, une ligne de config.env est vide.
-      « Access denied for user »      → étape 3, DB_USER ou DB_PASSWORD incorrect,
-                                        ou l'utilisateur n'a pas tous les privilèges.
-      « Unknown database »            → étape 3, DB_NAME incorrect (préfixe cPanel ?).
-    Corrigez config.env puis cliquez RESTART sur l'application API.
-  - /api/v1/health affiche « errors.notFound » : l'hébergeur coupe le préfixe /api.
-    Voir documentation/CPANEL_DEPLOYMENT.md (section 8) : API sur un sous-domaine.
-  - Avec un accès Terminal, « bash install.sh » fait les étapes 3 et la création des tables.
+  - Ouvrez https://votre-domaine/api/v1/health : le message indique la cause.
+  - Détails techniques : dentclinic/cpanel/app/stderr.log (clic droit › View).
+  - Après toute modification de config.env : RESTART l'application.
+  - Avec un accès Terminal, « bash install.sh » remplit aussi la configuration.
 
 MISE À JOUR
   Sauvegardez la base (cPanel › Sauvegarde), config.env et le dossier storage/.
   Extrayez la nouvelle version, recopiez config.env et storage/ dedans, renommez les
-  dossiers, puis RESTART les deux applications : les nouvelles tables sont créées seules.
+  dossiers, puis RESTART l'application : les nouvelles tables sont créées seules.

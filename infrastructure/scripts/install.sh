@@ -98,23 +98,15 @@ cat <<EOF
  Installation des fichiers terminée. Étapes restantes dans cPanel :
 ════════════════════════════════════════════════════════════════════
 
- cPanel › Setup Node.js App › CREATE APPLICATION (2 fois) :
+ cPanel › Setup Node.js App › CREATE APPLICATION (une seule application) :
 
-   Application 1 — API
      Node.js version ........ 22.x (ou plus récent)
      Application mode ....... Production
-     Application root ....... ${REL}/cpanel/api
-     Application URL ........ ${DOMAIN}  /  api
+     Application root ....... ${REL}/cpanel/app
+     Application URL ........ ${DOMAIN}  (chemin vide)
      Startup file ........... app.cjs
 
-   Application 2 — Web
-     Node.js version ........ 22.x (ou plus récent)
-     Application mode ....... Production
-     Application root ....... ${REL}/cpanel/web
-     Application URL ........ ${DOMAIN}  /  (laisser vide)
-     Startup file ........... app.cjs
-
-   Ne cliquez PAS sur « Run NPM Install ». Démarrez les deux applications.
+   Ne cliquez PAS sur « Run NPM Install ». Démarrez l'application.
 
  Vérification : https://${DOMAIN}/api/v1/health  →  "status":"ok"
 
