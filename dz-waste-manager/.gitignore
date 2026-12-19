@@ -1,3 +1,5 @@
 node_modules/
 dist/
 *.log
+dist-single/
+DZ-Waste-Manager-Demo.html

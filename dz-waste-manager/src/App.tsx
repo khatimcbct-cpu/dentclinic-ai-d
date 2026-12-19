@@ -1,4 +1,7 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Route, Routes } from 'react-router-dom';
+
+// Single-file build (opened from disk) uses hash URLs; the hosted build uses clean URLs
+const Router = import.meta.env.MODE === 'singlefile' || location.protocol === 'file:' ? HashRouter : BrowserRouter;
 import { I18nProvider } from './i18n/I18nContext';
 import { DataProvider } from './store/DataStore';
 import { FeedbackProvider } from './components/ui';
@@ -34,7 +37,7 @@ export default function App() {
     <I18nProvider>
       <DataProvider>
         <FeedbackProvider>
-          <BrowserRouter>
+          <Router>
             <Routes>
               <Route element={<AppLayout />}>
                 <Route index element={<Dashboard />} />
@@ -64,7 +67,7 @@ export default function App() {
                 <Route path="*" element={<NotFound />} />
               </Route>
             </Routes>
-          </BrowserRouter>
+          </Router>
         </FeedbackProvider>
       </DataProvider>
     </I18nProvider>
