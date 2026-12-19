@@ -1,0 +1,111 @@
+@import 'tailwindcss';
+@import 'leaflet/dist/leaflet.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'Inter Variable', 'Cairo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-forest-50: #eef7f1;
+  --color-forest-100: #d6ecdd;
+  --color-forest-200: #aed8bd;
+  --color-forest-300: #7cbe97;
+  --color-forest-400: #4f9f72;
+  --color-forest-500: #2f8256;
+  --color-forest-600: #226944;
+  --color-forest-700: #1b5538;
+  --color-forest-800: #16442e;
+  --color-forest-900: #113526;
+  --color-forest-950: #0a2318;
+
+  --color-leaf-50: #f2fbe9;
+  --color-leaf-100: #e1f6cc;
+  --color-leaf-200: #c5ec9f;
+  --color-leaf-300: #a0dd67;
+  --color-leaf-400: #7fcb3b;
+  --color-leaf-500: #62b01f;
+
+  --animate-fade-in: fade-in 0.28s ease-out both;
+  --animate-slide-up: slide-up 0.25s ease-out both;
+  --animate-scan: scan 2s ease-in-out infinite;
+
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes slide-up {
+    from { opacity: 0; transform: translateY(12px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes scan {
+    0%, 100% { top: 8%; }
+    50% { top: 88%; }
+  }
+}
+
+/* Accent themes (Settings → Branding) */
+html[data-accent='emerald'] {
+  --color-forest-500: #059669;
+  --color-forest-600: #047857;
+  --color-forest-700: #065f46;
+  --color-forest-800: #064e3b;
+  --color-forest-900: #053d2e;
+  --color-forest-950: #022c22;
+}
+html[data-accent='teal'] {
+  --color-forest-500: #0d9488;
+  --color-forest-600: #0f766e;
+  --color-forest-700: #115e59;
+  --color-forest-800: #134e4a;
+  --color-forest-900: #0f3d3a;
+  --color-forest-950: #072b29;
+}
+
+html[dir='rtl'] body {
+  font-family: 'Cairo', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  @apply bg-slate-100 text-slate-800 antialiased;
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)];
+  }
+  .input {
+    @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-xs outline-none transition placeholder:text-slate-400 focus:border-forest-500 focus:ring-3 focus:ring-forest-500/15 disabled:cursor-not-allowed disabled:bg-slate-50;
+  }
+  .input-error {
+    @apply border-red-400 focus:border-red-500 focus:ring-red-500/15;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-semibold text-slate-600;
+  }
+}
+
+/* Scrollbars */
+.scroll-thin { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+.sidebar-scroll { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.15) transparent; }
+
+/* Leaflet tweaks */
+.leaflet-container { font-family: inherit; z-index: 0; border-radius: inherit; }
+.leaflet-popup-content-wrapper { border-radius: 10px; }
+.leaflet-popup-content { margin: 10px 12px; font-size: 12px; }
+.vehicle-marker { transition: transform 1.2s linear; }
+html[dir='rtl'] .leaflet-container { direction: ltr; }
+html[dir='rtl'] .leaflet-popup-content { direction: rtl; text-align: right; }
+
+@media print {
+  aside, header, .no-print { display: none !important; }
+  main { padding: 0 !important; }
+}
+
+@keyframes ping {
+  75%, 100% { transform: scale(2); opacity: 0; }
+}
+
+@keyframes progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}

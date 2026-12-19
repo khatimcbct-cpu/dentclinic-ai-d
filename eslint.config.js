@@ -13,6 +13,7 @@ export default tseslint.config(
       'release/**',
       'backups/**',
       'packages/database/generated/**',
+      'dz-waste-manager/**',
       '**/next-env.d.ts',
     ],
   },
