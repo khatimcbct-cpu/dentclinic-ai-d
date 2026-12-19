@@ -43,8 +43,9 @@ import type {
   Frequency,
 } from '../types';
 import { PERMISSION_MODULES, TEAM_COLORS, WILAYAS } from './constants';
+import { toLand } from './geo/land';
 
-export const DATA_VERSION = 4;
+export const DATA_VERSION = 5;
 /** The signed-in demo account ("Admin Démo") */
 export const DEMO_USER_ID = 'usr-001';
 
@@ -83,7 +84,7 @@ const wilayaCode = (w: Wilaya) => WILAYAS.find((x) => x.name === w)!.code;
 const jitter = (lat: number, lng: number, meters: number) => {
   const r = (meters / 111_000) * Math.sqrt(rand());
   const t = rand() * Math.PI * 2;
-  return { lat: Number((lat + r * Math.cos(t)).toFixed(6)), lng: Number((lng + (r * Math.sin(t)) / Math.cos((lat * Math.PI) / 180)).toFixed(6)) };
+  return toLand(Number((lat + r * Math.cos(t)).toFixed(6)), Number((lng + (r * Math.sin(t)) / Math.cos((lat * Math.PI) / 180)).toFixed(6)));
 };
 
 // ---------------------------------------------------------------- reference lists
@@ -163,8 +164,7 @@ export function generateDemoData(now = Date.now()): DemoState {
     name: `${z.commune} — ${SECTORS[i % SECTORS.length]}`,
     commune: z.commune,
     wilaya: z.wilaya,
-    lat: z.lat,
-    lng: z.lng,
+    ...toLand(z.lat, z.lng),
     radius: int(9, 18) * 100,
     population: z.pop,
     areaKm2: float(2.5, 28, 1),

@@ -26,7 +26,23 @@ npm run preview    # sert le build de production → http://localhost:4173
 
 Le dossier `dist/` est un site statique : il peut être déployé tel quel (Netlify, Vercel, Nginx…). Pour un hébergement sous un sous-chemin, ajouter `base` dans `vite.config.ts` et configurer la réécriture des routes vers `index.html` (routage côté client).
 
-> La carte utilise les tuiles OpenStreetMap : une connexion internet est nécessaire pour afficher le fond de carte (les marqueurs, zones et itinéraires fonctionnent sans).
+### Version fichier unique (hors ligne)
+
+```bash
+npm run build:single   # → dist-single/index.html (un seul fichier, ~2,7 Mo)
+```
+
+Ce fichier s'ouvre par double-clic, sans serveur ni connexion internet.
+
+### Carte hors ligne
+
+La carte fonctionne **sans internet** : un fond de carte vectoriel est intégré à l'application (Natural Earth 1:10m, domaine public — trait de côte, wilayas, zones urbaines, routes principales, villes en FR/AR). Sélecteur sur chaque carte :
+
+- **Auto** (par défaut) : plan détaillé OpenStreetMap si internet est disponible, sinon bascule automatiquement sur le fond hors ligne ;
+- **En ligne** : force les tuiles OpenStreetMap ;
+- **Hors ligne** : n'utilise que le fond intégré (aucune requête réseau).
+
+Le fond hors ligne est moins détaillé à l'échelle de la rue (pas de noms de rues) ; les données sources sont dans `src/data/geo/`.
 
 ---
 
@@ -129,6 +145,7 @@ src/
 │   │                        # Feedback (toasts + confirmations), Misc (PageHeader, Tabs, Timeline…)
 │   ├── charts/Charts.tsx    # TrendArea, Bars, Lines, Donut (Recharts, compatibles RTL)
 │   ├── map/MapView.tsx      # Carte Leaflet réutilisable (zones, conteneurs, véhicules…)
+│   ├── map/Basemap.tsx      # Fond de carte hors ligne + sélecteur Auto / En ligne / Hors ligne
 │   └── layout/              # Sidebar, Topbar, AppLayout, navigation, logo
 └── pages/                   # Un dossier par module (liste, fiche détail, formulaires)
 ```
@@ -145,4 +162,4 @@ src/
 
 ## Mentions
 
-Démo commerciale — toutes les personnes, entreprises, immatriculations, numéros et montants sont fictifs. Fond de carte © contributeurs OpenStreetMap.
+Démo commerciale — toutes les personnes, entreprises, immatriculations, numéros et montants sont fictifs. Fond de carte en ligne © contributeurs OpenStreetMap ; fond hors ligne : Natural Earth (domaine public).

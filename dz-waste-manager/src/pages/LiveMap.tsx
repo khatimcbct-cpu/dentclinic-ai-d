@@ -150,7 +150,7 @@ export default function LiveMap() {
             facilities={layers.facilities ? facilities : []}
             fitTo={fit}
           />
-          <div className="absolute start-3 bottom-3 z-[500] rounded-lg bg-white/95 p-2.5 text-[11px] shadow-md">
+          <div className="absolute left-3 bottom-3 z-[500] rounded-lg bg-white/95 p-2.5 text-[11px] shadow-md">
             <p className="mb-1 font-semibold text-slate-700">{L('Remplissage conteneurs', 'امتلاء الحاويات')}</p>
             <div className="flex gap-3">
               <span className="flex items-center gap-1"><span className="size-2.5 rounded-full bg-emerald-600" />&lt;60%</span>

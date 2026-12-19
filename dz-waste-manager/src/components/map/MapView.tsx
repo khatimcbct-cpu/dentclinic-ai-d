@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
-import { Circle, CircleMarker, MapContainer, Marker, Polyline, Popup, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet';
+import { Circle, CircleMarker, MapContainer, Marker, Polyline, Popup, Tooltip, useMap, useMapEvents } from 'react-leaflet';
+import { MapModeSwitch, OfflineBasemap, OnlineTiles, useMapMode } from './Basemap';
 import L from 'leaflet';
 import type { Complaint, Container, Facility, Vehicle, Zone } from '../../types';
 import { useI18n } from '../../i18n/I18nContext';
@@ -94,11 +95,13 @@ function InvalidateOnResize() {
 
 export function MapView({ height = 420, center = [36.7538, 3.0588], zoom = 11, zones, zoneColors, containers, vehicles, complaints, facilities, routes, fitTo, onPick, picked, className = '' }: MapViewProps) {
   const { tl, L: tr } = useI18n();
+  const { showTiles } = useMapMode();
   const autoFit = useMemo(() => fitTo ?? (picked ? [[picked.lat, picked.lng] as [number, number]] : undefined), [fitTo, picked]);
   return (
     <div className={`relative overflow-hidden rounded-xl border border-slate-200 ${className}`} style={{ height }}>
       <MapContainer center={center} zoom={zoom} scrollWheelZoom style={{ height: '100%', width: '100%' }}>
-        <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+        <OfflineBasemap />
+        {showTiles && <OnlineTiles />}
         <FitBounds points={autoFit} />
         <InvalidateOnResize />
         {onPick && <PickHandler onPick={onPick} />}
@@ -173,6 +176,7 @@ export function MapView({ height = 420, center = [36.7538, 3.0588], zoom = 11, z
         ))}
         {picked && <Marker position={[picked.lat, picked.lng]} icon={pickIcon} />}
       </MapContainer>
+      <MapModeSwitch />
     </div>
   );
 }
