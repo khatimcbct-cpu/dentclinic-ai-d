@@ -3,7 +3,7 @@ import type { BranchDto, DashboardSummary } from '@dentclinic/shared';
 import type { MessageKey } from '@dentclinic/translations';
 import { Alert, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, cn, Input, Label, NativeSelect, Skeleton } from '@dentclinic/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Activity, Bot, Building2, CalendarCheck, CalendarDays, CheckCircle2, Circle, Clock, Hand, KeyRound, MessageCircle, Send, TriangleAlert, Users, UsersRound } from 'lucide-react';
+import { Activity, AlarmClock, Bot, Building2, CalendarCheck, CalendarDays, CheckCircle2, Circle, Clock, Hand, KeyRound, ListTodo, Megaphone, MessageCircle, PhoneIncoming, PhoneMissed, PhoneOutgoing, Send, TriangleAlert, UserX, Users, UsersRound } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { PageHeader } from '@/components/page-header';
@@ -112,7 +112,7 @@ function Dashboard() {
 
       {summary.error && <Alert variant="error" className="mb-6">{errorMessage(i18n, summary.error)}</Alert>}
 
-      {s && (s.patients || s.appointments || s.messaging || s.ai) && (
+      {s && (s.patients || s.appointments || s.messaging || s.ai || s.followUps || s.calls || s.marketing) && (
         <>
           <div className={cn('mb-6 grid gap-4 empty:hidden sm:grid-cols-2 xl:grid-cols-4', summary.isFetching && 'opacity-80 transition-opacity')}>
             {s.patients && (
@@ -217,6 +217,47 @@ function Dashboard() {
                   <Kpi label={t('dashboard.aiHandedOff')} value={n(s.ai.handedOff)} icon={Hand} />
                 </div>
               )}
+            </section>
+          )}
+          {(s.followUps || s.calls) && (
+            <section className="mb-6" aria-labelledby="dash-followups">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 id="dash-followups" className="text-sm font-semibold text-muted-foreground">{t('dashboard.followUpsTitle')}</h2>
+                {s.followUps && (
+                  <Button asChild variant="link" size="sm" className="px-0">
+                    <Link href="/follow-ups">{t('dashboard.openFollowUps')}</Link>
+                  </Button>
+                )}
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {s.followUps && (
+                  <>
+                    <Kpi label={t('dashboard.tasksOpen')} value={n(s.followUps.open)} sub={t('dashboard.tasksDueToday', { count: s.followUps.dueToday })} icon={ListTodo} />
+                    <Kpi label={t('dashboard.tasksOverdue')} value={n(s.followUps.overdue)} icon={AlarmClock} />
+                  </>
+                )}
+                {s.calls && (
+                  <>
+                    <Kpi label={t('dashboard.callsInbound')} value={n(s.calls.inbound)} sub={t('dashboard.callsOutbound', { count: s.calls.outbound })} icon={s.calls.inbound ? PhoneIncoming : PhoneOutgoing} />
+                    <Kpi label={t('dashboard.callsMissed')} value={n(s.calls.missed)} sub={t('dashboard.callsAwaiting', { count: s.calls.awaitingCallback })} icon={PhoneMissed} />
+                  </>
+                )}
+              </div>
+            </section>
+          )}
+          {s.marketing && (
+            <section className="mb-6" aria-labelledby="dash-marketing">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 id="dash-marketing" className="text-sm font-semibold text-muted-foreground">{t('dashboard.marketingTitle')}</h2>
+                <Button asChild variant="link" size="sm" className="px-0">
+                  <Link href="/campaigns">{t('dashboard.openCampaigns')}</Link>
+                </Button>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <Kpi label={t('dashboard.campaignsLaunched')} value={n(s.marketing.campaigns)} icon={Megaphone} />
+                <Kpi label={t('dashboard.campaignMessages')} value={n(s.marketing.sent)} sub={t('dashboard.deliveredRead', { delivered: s.marketing.delivered, read: s.marketing.read })} icon={Send} />
+                <Kpi label={t('dashboard.optOuts')} value={n(s.marketing.optOuts)} icon={UserX} />
+              </div>
             </section>
           )}
         </>

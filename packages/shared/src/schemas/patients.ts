@@ -55,9 +55,12 @@ export const patientSchema = z
     /** Consents recorded with their date (Law 18-07). Reminders are only sent with consent. */
     smsConsent: z.boolean().default(false),
     whatsappConsent: z.boolean().default(false),
+    /** Separate opt-in for promotional campaigns; requires WhatsApp consent to be used. */
+    marketingConsent: z.boolean().default(false),
     privacyNoticeAcknowledged: z.boolean().default(false),
   })
-  .refine((p) => Boolean(p.phone || p.guardianPhone), { message: 'errors.patientPhoneRequired', path: ['phone'] });
+  .refine((p) => Boolean(p.phone || p.guardianPhone), { message: 'errors.patientPhoneRequired', path: ['phone'] })
+  .refine((p) => !p.marketingConsent || p.whatsappConsent, { message: 'errors.marketingNeedsWhatsapp', path: ['marketingConsent'] });
 export type PatientInput = z.input<typeof patientSchema>;
 export type PatientOutput = z.output<typeof patientSchema>;
 
@@ -109,6 +112,7 @@ export interface PatientDto extends PatientSummaryDto {
   primaryBranchId: string | null;
   smsConsentAt: string | null;
   whatsappConsentAt: string | null;
+  marketingConsentAt: string | null;
   privacyNoticeAt: string | null;
   archivedAt: string | null;
   createdAt: string;

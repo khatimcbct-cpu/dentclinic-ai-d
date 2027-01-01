@@ -38,3 +38,33 @@ export function applyServerErrors<T extends FieldValues>(error: unknown, setErro
     if (issue.path) setError(issue.path as Path<T>, { type: 'server', message: issue.message });
   }
 }
+
+/** Field errors (path → translation key) from a failed client-side validation. */
+export function zodIssues(error: z.ZodError): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const i of error.issues) {
+    const path = i.path.join('.');
+    out[path] ??= i.message;
+  }
+  return out;
+}
+
+/** Field errors returned by the API (validation issues), keyed like zodIssues. */
+export function serverIssues(error: unknown): Record<string, string> {
+  if (!(error instanceof ApiError)) return {};
+  return Object.fromEntries(error.issues.filter((i) => i.path).map((i) => [i.path, i.message]));
+}
+
+/** Value for an <input type="datetime-local"> from an ISO instant (browser time zone). */
+export function toLocalInput(iso: string | Date): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** ISO instant from an <input type="datetime-local"> value, or '' when empty/invalid. */
+export function fromLocalInput(value: string): string {
+  if (!value) return '';
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? '' : d.toISOString();
+}

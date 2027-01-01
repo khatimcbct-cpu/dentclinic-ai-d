@@ -159,6 +159,53 @@ When the slot overlaps another appointment that is not cancelled or a no-show, t
 Possible paths: `practitionerId`, `roomId`, `patientId`. The check runs inside a transaction that locks the
 practitioner, room and patient rows, so simultaneous bookings cannot both succeed.
 
+## Endpoints (Phase 5)
+
+### Follow-ups and tasks
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /follow-ups/rules` | `followups.view` | Automatic follow-up rules, with the number of messages and tasks each created |
+| `POST /follow-ups/rules`, `PUT/DELETE /follow-ups/rules/:id` | `followups.configure` | `{ name, trigger, delayDays, appointmentTypeId?, action, isActive }`. Triggers: `AFTER_COMPLETED` (1–365 days, optional appointment type), `NO_SHOW` (0–60), `RECALL` (30–1095 days since the last completed visit, skipped when the patient has a future appointment). Actions: `WHATSAPP`, `TASK`, `WHATSAPP_OR_TASK`. Deleting a rule cancels its queued messages; created tasks are kept |
+| `GET /follow-ups/tasks?search&status&assignee=all\|me\|unassigned&due=all\|overdue\|today&type&patientId&page&pageSize` | `followups.view` | Tasks |
+| `GET /follow-ups/tasks/summary` | `followups.view` | `{ open, overdue, dueToday, mine }` (overdue = due before today) |
+| `GET /follow-ups/tasks/:id` | `followups.view` | One task |
+| `GET /follow-ups/assignees` | `followups.manage` | Active users who can be assigned |
+| `POST /follow-ups/tasks`, `PUT /follow-ups/tasks/:id` | `followups.manage` | `{ type, title, patientId?, phone?, dueAt, assignedToId? }`. A patient or a phone is required (`errors.taskSubjectRequired`). Assigning someone else notifies them (`TASK_ASSIGNED`) |
+| `POST /follow-ups/tasks/:id/close` | `followups.manage` | `{ status: DONE\|CANCELLED, outcome? }`. `409 errors.taskClosed` if already closed |
+
+Rules run in the background pass (in-process worker and `messaging-run` cron). Each appointment is handled at most
+once per rule (`follow_up_tasks.dedupe_key` / `messages.dedupe_key`), and only appointments from at most 7 days
+before the rule was created are considered, so a new rule never messages the whole history.
+
+### Campaigns (WhatsApp marketing)
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /campaigns?status&page&pageSize` | `marketing.view` | Campaigns with sending statistics (counts only) |
+| `GET /campaigns/templates` | `marketing.view` | Active `MARKETING` templates |
+| `POST /campaigns/preview` | `marketing.view` | `{ segment }` → `{ recipients, withoutConsent, tooLarge }` |
+| `GET /campaigns/:id` | `marketing.view` | One campaign |
+| `POST /campaigns`, `PUT/DELETE /campaigns/:id` | `marketing.manage` | Drafts only (`409 errors.campaignNotEditable`). `{ name, templateId, segment, scheduledAt? }`; segment: `inactiveMonthsMin`, `visitedWithinMonths`, `ageMin`, `ageMax`, `sex`, `wilayaCodes[]`, `branchId`, `locale`, `excludeWithUpcoming` |
+| `POST /campaigns/:id/launch` | `marketing.manage` | Requires WhatsApp to be enabled. Freezes the recipient list (patients with WhatsApp **and** marketing consent, ≤ 5000) and queues one message each. Errors: `errors.campaignNoRecipients`, `errors.campaignTooLarge` |
+| `POST /campaigns/:id/cancel` | `marketing.manage` | Stops a campaign; unsent messages are cancelled |
+
+Campaign messages go out 20 per pass after the transactional messages, and consent is checked again before each
+one. An inbound WhatsApp reply `STOP` (also `ARRET`, `ARRÊT`, `DESABONNER`, `UNSUBSCRIBE`, `توقف`, `إلغاء`; the whole reply must be the keyword) removes the patient's
+marketing consent and cancels their pending campaign messages.
+
+### Calls and telephony
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /calls?search&direction&status&patientId&page&pageSize` | `calls.view` | Call log |
+| `GET /calls/stats` | `calls.view` | Today's `{ inbound, outbound, missed, awaitingCallback }` |
+| `GET /calls/:id` | `calls.view` | One call |
+| `POST /calls` | `calls.log` | `{ patientId?, phone?, direction, status, startedAt, durationSec?, note?, createCallbackTask }` |
+| `GET/PUT /telephony/settings` | `calls.configure` | `{ enabled, createMissedCallTasks }`; enabling requires a secret. The secret is never returned (`hasSecret`) |
+| `POST /telephony/settings/secret` | `calls.configure` | Generates a new webhook secret and returns it **once** |
+| `POST /telephony/events` | public, signed | PBX events. See [TELEPHONY.md](TELEPHONY.md) |
+
 ## Example (curl)
 
 ```bash

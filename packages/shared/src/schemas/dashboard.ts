@@ -52,6 +52,12 @@ export interface DashboardSummary {
   messaging: { enabled: boolean; sent: number; delivered: number; read: number; failed: number; received: number } | null;
   /** null when the user lacks `ai.view`. AI receptionist activity in the period. */
   ai: { enabled: boolean; conversations: number; replies: number; booked: number; handedOff: number } | null;
+  /** null when the user lacks `followups.view`. Tasks currently open (not limited to the period). */
+  followUps: { open: number; overdue: number; dueToday: number } | null;
+  /** null when the user lacks `calls.view`. Calls in the period. */
+  calls: { inbound: number; outbound: number; missed: number; awaitingCallback: number } | null;
+  /** null when the user lacks `marketing.view`. Campaign messages sent in the period. */
+  marketing: { campaigns: number; sent: number; delivered: number; read: number; optOuts: number } | null;
   setupChecklist: { key: string; done: boolean }[];
   modules: DashboardModuleStatus[];
 }

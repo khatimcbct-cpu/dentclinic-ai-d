@@ -77,6 +77,22 @@ replies. `notifications.type` gains `AI_HANDOFF` and `AI_BOOKED`. Appointments b
 existing source `AI_RECEPTIONIST`; those booked from WhatsApp have no `created_by_id`, console tests carry the
 tester's ID.
 
+## Tables (Phase 5)
+
+| Table | Purpose |
+|---|---|
+| `follow_up_rules` | Automatic follow-ups: name, trigger (`AFTER_COMPLETED`, `NO_SHOW`, `RECALL`), delay in days, optional appointment type, action (`WHATSAPP`, `TASK`, `WHATSAPP_OR_TASK`), active flag, author. |
+| `follow_up_tasks` | Team to-do items: type (`CALL_BACK`, `FOLLOW_UP`, `RECALL`, `NO_SHOW`, `OTHER`), status (`OPEN`, `DONE`, `CANCELLED`), title, patient and/or phone, appointment, rule, call, due date, assignee, outcome, closing user and time. `dedupe_key` (unique) prevents duplicates from rules and missed calls. |
+| `campaigns` | WhatsApp marketing campaigns: name, `MARKETING` template, segment (JSON, non-medical criteria only), status (`DRAFT`, `SENDING`, `COMPLETED`, `CANCELLED`), scheduled/start/finish times, recipient count, author. |
+| `call_logs` | Calls: direction, status (`ANSWERED`, `MISSED`, `BUSY`, `FAILED`, `VOICEMAIL`), source (`MANUAL`, `PBX`), normalised phone, patient (only when unambiguous), start, duration, extension, note, PBX call ID (unique, makes events idempotent), staff member. |
+| `telephony_config` | Single row: enabled flag, **encrypted** webhook secret (`webhook_secret_enc`, associated data `telephony.webhook_secret`), missed-call task switch, last event time. |
+
+Other changes: `patients.marketing_consent_at` (separate from WhatsApp consent, cleared by a `STOP` reply);
+`messages.campaign_id` and `messages.follow_up_rule_id` (`SET NULL`); message purposes `FOLLOW_UP`, `RECALL`,
+`NO_SHOW`, `MARKETING`; notification types `MISSED_CALL`, `TASK_ASSIGNED`. `message_templates` is no longer unique
+on purpose + language, because several `MARKETING` templates can coexist; the API still enforces one active template
+per appointment/follow-up purpose and language.
+
 ## Migrations
 
 | Migration | Content |

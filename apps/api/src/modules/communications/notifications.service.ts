@@ -33,7 +33,11 @@ export class NotificationsService {
     return users.length;
   }
 
-  async list(userId: string, unreadOnly: boolean): Promise<NotificationListDto> {
+  async notifyUser(userId: string, type: NotificationType, params: Record<string, string>, link: string | null): Promise<void> {
+    await this.prisma.notification.create({ data: { userId, type, params, link } });
+  }
+
+    async list(userId: string, unreadOnly: boolean): Promise<NotificationListDto> {
     const [items, unread] = await Promise.all([
       this.prisma.notification.findMany({ where: { userId, ...(unreadOnly ? { readAt: null } : {}) }, orderBy: { createdAt: 'desc' }, take: 30 }),
       this.prisma.notification.count({ where: { userId, readAt: null } }),

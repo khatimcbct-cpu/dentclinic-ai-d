@@ -1,7 +1,8 @@
 /**
  * Runs one messaging pass and exits:
  *   pnpm messaging:run            (or: node dist/cli/messaging-run.js)
- * Queues due WhatsApp reminders and sends queued messages, exactly like the in-process worker.
+ * Applies the follow-up rules, queues due WhatsApp reminders and sends queued messages
+ * (campaigns included), exactly like the in-process worker.
  * Use it from cron where the API process can be suspended when idle (cPanel / Passenger), e.g.
  *   *\/5 * * * * cd ~/dentclinic/api && node dist/cli/messaging-run.js >> ~/dentclinic/storage/messaging.log 2>&1
  * Safe to run alongside the worker: messages are claimed atomically, so none is sent twice.
@@ -20,7 +21,7 @@ const app = await NestFactory.createApplicationContext(AppModule.forRoot(config)
 try {
   const r = await app.get(MessagingService).processDue();
   console.log(
-    `${new Date().toISOString()} messaging: ${r.remindersQueued} reminder(s) queued, ${r.sent} sent, ${r.failed} failed, ${r.retried} to retry, ${r.cancelled} cancelled`,
+    `${new Date().toISOString()} messaging: ${r.remindersQueued} reminder(s) and ${r.followUpsQueued} follow-up(s) queued, ${r.tasksCreated} task(s) created, ${r.sent} sent, ${r.failed} failed, ${r.retried} to retry, ${r.cancelled} cancelled`,
   );
 } catch (e) {
   console.error(`Messaging pass failed: ${(e as Error).message}`);

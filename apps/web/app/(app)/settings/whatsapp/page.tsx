@@ -42,12 +42,13 @@ import {
   Textarea,
 } from '@dentclinic/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, FileText, Pencil, Plug, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { FileText, Pencil, Plug, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import type { z } from 'zod';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { CopyField } from '@/components/copy-field';
 import { PageHeader } from '@/components/page-header';
 import { RequirePermission } from '@/components/require-permission';
 import { api } from '@/lib/api';
@@ -76,34 +77,6 @@ function toForm(s: WhatsappSettingsDto): SettingsInput {
     autoConfirmation: s.autoConfirmation,
     autoCancellation: s.autoCancellation,
   };
-}
-
-function CopyField({ label, value }: { label: string; value: string }) {
-  const { t } = useI18n();
-  return (
-    <div className="grid gap-1.5">
-      <Label>{label}</Label>
-      <div className="flex gap-2">
-        <Input readOnly value={value} dir="ltr" className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          aria-label={t('whatsapp.copy')}
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(value);
-              toast.success(t('whatsapp.copied'));
-            } catch {
-              toast.error(t('whatsapp.copyFailed'));
-            }
-          }}
-        >
-          <Copy />
-        </Button>
-      </div>
-    </div>
-  );
 }
 
 function ConnectionCard({ settings }: { settings: WhatsappSettingsDto }) {

@@ -23,8 +23,9 @@ const MODULES: DashboardModuleStatus[] = [
   { module: 'appointments', available: true, phase: 2 },
   { module: 'whatsapp', available: true, phase: 3 },
   { module: 'aiReceptionist', available: true, phase: 4 },
-  { module: 'telephony', available: false, phase: 5 },
-  { module: 'marketing', available: false, phase: 5 },
+  { module: 'followUps', available: true, phase: 5 },
+  { module: 'telephony', available: true, phase: 5 },
+  { module: 'marketing', available: true, phase: 5 },
   { module: 'finance', available: false, phase: 6 },
   { module: 'analytics', available: false, phase: 6 },
 ];
@@ -194,11 +195,50 @@ export class DashboardService {
       ai = { enabled: Boolean(config?.enabled), conversations, replies, booked, handedOff };
     }
 
+    let followUps: DashboardSummary['followUps'] = null;
+    if (auth.isSuperAdmin || auth.permissions.has('followups.view')) {
+      const today = localIsoDate(new Date(), tz);
+      const start = startOfLocalDay(today, tz);
+      const [open, overdue, dueToday] = await Promise.all([
+        this.prisma.followUpTask.count({ where: { status: 'OPEN' } }),
+        this.prisma.followUpTask.count({ where: { status: 'OPEN', dueAt: { lt: start } } }),
+        this.prisma.followUpTask.count({ where: { status: 'OPEN', dueAt: { gte: start, lt: endOfLocalDayExclusive(today, tz) } } }),
+      ]);
+      followUps = { open, overdue, dueToday };
+    }
+
+    let calls: DashboardSummary['calls'] = null;
+    if (auth.isSuperAdmin || auth.permissions.has('calls.view')) {
+      const startedAt = { gte: from, lt: to };
+      const [inbound, outbound, missed, awaitingCallback] = await Promise.all([
+        this.prisma.callLog.count({ where: { startedAt, direction: 'INBOUND' } }),
+        this.prisma.callLog.count({ where: { startedAt, direction: 'OUTBOUND' } }),
+        this.prisma.callLog.count({ where: { startedAt, direction: 'INBOUND', status: { not: 'ANSWERED' } } }),
+        this.prisma.followUpTask.count({ where: { status: 'OPEN', type: 'CALL_BACK' } }),
+      ]);
+      calls = { inbound, outbound, missed, awaitingCallback };
+    }
+
+    let marketing: DashboardSummary['marketing'] = null;
+    if (auth.isSuperAdmin || auth.permissions.has('marketing.view')) {
+      const inRange = { gte: from, lt: to };
+      const [campaigns, rows, optOuts] = await Promise.all([
+        this.prisma.campaign.count({ where: { startedAt: inRange } }),
+        this.prisma.message.groupBy({ by: ['status'], where: { purpose: 'MARKETING', direction: 'OUTBOUND', createdAt: inRange }, _count: { _all: true } }),
+        this.prisma.auditLog.count({ where: { action: AuditAction.marketingOptedOut, createdAt: inRange } }),
+      ]);
+      const by = (st: string) => rows.find((r) => r.status === st)?._count._all ?? 0;
+      marketing = { campaigns, sent: by('SENT') + by('DELIVERED') + by('READ'), delivered: by('DELIVERED') + by('READ'), read: by('READ'), optOuts };
+    }
+
     return {
       patients,
       appointments,
       messaging,
       ai,
+      followUps,
+      calls,
+      marketing,
       range: { from: q.from, to: q.to, branchId: q.branchId ?? null },
       system: { activeUsers, inactiveUsers, branches, activeSessions, logins, failedLogins },
       loginActivity: [...perDay.values()],

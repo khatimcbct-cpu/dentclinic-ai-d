@@ -186,6 +186,11 @@ Delete `setup-token.txt` afterwards.
    Adjust the Node.js path to your host (shown in *Setup Node.js App*). Incoming webhook calls wake the API up by
    themselves. Running both the cron job and the in-process worker is safe.
 
+The same cron job also runs the **automatic follow-ups** and sends **campaign** messages (Phase 5). Without it,
+on a host that stops idle applications, they only run while someone uses the application.
+
+For the PBX integration, see [TELEPHONY.md](TELEPHONY.md).
+
 ## No terminal access
 
 Use `config.env` (section 5–6 above): migrations and the encryption key are then handled at start-up, and

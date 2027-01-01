@@ -88,6 +88,17 @@ export const PERMISSION_DEFINITIONS = define([
   { key: 'ai.view', module: 'ai', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'BRANCH_MANAGER'] },
   { key: 'ai.console', module: 'ai', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST'] },
   { key: 'ai.configure', module: 'ai', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
+  // Follow-ups and tasks (Phase 5)
+  { key: 'followups.view', module: 'followups', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'DENTIST', 'BRANCH_MANAGER'] },
+  { key: 'followups.manage', module: 'followups', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'DENTIST', 'BRANCH_MANAGER'] },
+  { key: 'followups.configure', module: 'followups', sensitive: false, defaultRoles: ['CLINIC_ADMIN'] },
+  // Marketing campaigns (counts only; sending reaches patients: sensitive)
+  { key: 'marketing.view', module: 'marketing', sensitive: false, defaultRoles: ['CLINIC_ADMIN', 'MARKETING_MANAGER'] },
+  { key: 'marketing.manage', module: 'marketing', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'MARKETING_MANAGER'] },
+  // Telephony (call log contains personal data: sensitive)
+  { key: 'calls.view', module: 'calls', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'BRANCH_MANAGER'] },
+  { key: 'calls.log', module: 'calls', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'BRANCH_MANAGER'] },
+  { key: 'calls.configure', module: 'calls', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
   // Audit
   { key: 'audit.view', module: 'audit', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
 ]);

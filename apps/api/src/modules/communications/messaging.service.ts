@@ -1,10 +1,13 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@dentclinic/database';
 import {
+  APPOINTMENT_PURPOSES,
   DEFAULT_TIMEZONE,
   ERROR_CODES,
+  FOLLOW_UP_PURPOSES,
   WHATSAPP_SESSION_HOURS,
   formatAlgerianPhone,
+  isOptOutReply,
   localIsoDate,
   localTime,
   renderTemplate,
@@ -26,6 +29,8 @@ import { WhatsappClient, type SendResult } from './whatsapp.client.js';
 type MessageRow = Prisma.MessageGetPayload<object>;
 const MAX_ATTEMPTS = 3;
 const BATCH = 25;
+/** Campaign messages sent per pass, after the appointment and follow-up messages. */
+const CAMPAIGN_BATCH = 20;
 /** A message stuck in SENDING longer than this was interrupted (crash, restart). */
 const STUCK_MS = 10 * 60_000;
 /** Reminders are not created for appointments starting in less than this. */
@@ -61,7 +66,16 @@ export interface ProcessResult {
   retried: number;
   cancelled: number;
   remindersQueued: number;
+  followUpsQueued: number;
+  tasksCreated: number;
 }
+
+/** Runs at the start of every pass (registered by the follow-up module). */
+export type PassHook = (now: Date) => Promise<{ messagesQueued: number; tasksCreated: number }>;
+
+type Counter = 'sent' | 'failed' | 'retried' | 'cancelled';
+const isAppointmentPurpose = (p: MessagePurpose) => (APPOINTMENT_PURPOSES as readonly string[]).includes(p);
+const isFollowUpPurpose = (p: MessagePurpose) => (FOLLOW_UP_PURPOSES as readonly string[]).includes(p);
 
 /** Fields of the Cloud API webhook payload this application reads. */
 interface WebhookPayload {
@@ -98,6 +112,7 @@ export class MessagingService {
   private readonly logger = new Logger(MessagingService.name);
   private running: Promise<ProcessResult> | null = null;
   private inboundHandler: InboundHandler | null = null;
+  private passHook: PassHook | null = null;
   private readonly inboundTasks = new Set<Promise<void>>();
 
   constructor(
@@ -111,11 +126,18 @@ export class MessagingService {
 
   // ── Building messages ──
 
-  private async clinic() {
+  async clinic() {
     return this.prisma.clinicSettings.findUnique({ where: { id: 1 }, select: { name: true, phone: true, defaultLocale: true } });
   }
 
-  private valuesFor(variables: TemplateVariable[], a: AppointmentWithPeople, clinic: { name: string; phone: string | null } | null, locale: string): string[] {
+  /** Values for a template without appointment (marketing): appointment variables stay empty. */
+  valuesForPatient(variables: TemplateVariable[], p: { firstName: string; lastName: string }, clinic: { name: string; phone: string | null } | null): string[] {
+    return variables.map((v) =>
+      v === 'patientFirstName' ? p.firstName : v === 'patientLastName' ? p.lastName : v === 'clinicName' ? (clinic?.name ?? '') : v === 'clinicPhone' && clinic?.phone ? formatAlgerianPhone(clinic.phone) : '',
+    );
+  }
+
+  valuesFor(variables: TemplateVariable[], a: AppointmentWithPeople, clinic: { name: string; phone: string | null } | null, locale: string): string[] {
     const dr = locale === 'ar' ? 'د.' : 'Dr';
     const [y, m, d] = localIsoDate(a.startAt, DEFAULT_TIMEZONE).split('-');
     const map: Record<TemplateVariable, string> = {
@@ -132,7 +154,7 @@ export class MessagingService {
   }
 
   private dedupeKey(purpose: MessagePurpose, a: { id: string; startAt: Date }): string {
-    const prefix = { APPOINTMENT_CONFIRMATION: 'conf', APPOINTMENT_REMINDER: 'rem', APPOINTMENT_CANCELLATION: 'cancel' }[purpose];
+    const prefix = { APPOINTMENT_CONFIRMATION: 'conf', APPOINTMENT_REMINDER: 'rem', APPOINTMENT_CANCELLATION: 'cancel' }[purpose as (typeof APPOINTMENT_PURPOSES)[number]];
     return `${prefix}:${a.id}:${a.startAt.getTime()}`;
   }
 
@@ -172,6 +194,33 @@ export class MessagingService {
     }
   }
 
+  /**
+   * Queues a follow-up template (FOLLOW_UP, RECALL, NO_SHOW) about a past appointment.
+   * Returns null when it cannot be sent (WhatsApp off, no consent or number, no template)
+   * or was already queued (same dedupe key).
+   */
+  async queueFollowUpMessage(appointmentId: string, purpose: MessagePurpose, ruleId: string, dedupeKey: string, now = new Date()): Promise<MessageRow | null> {
+    if (!(await this.settings.active())) return null;
+    const a = await this.prisma.appointment.findUnique({ where: { id: appointmentId }, include: appointmentInclude });
+    const phone = a ? contactPhone(a.patient) : null;
+    if (!a || !phone || !a.patient.whatsappConsentAt || a.patient.archivedAt) return null;
+    const clinic = await this.clinic();
+    const template = await this.settings.templateFor(purpose, [a.patient.preferredLocale, clinic?.defaultLocale ?? 'fr']);
+    if (!template) return null;
+    const values = this.valuesFor(template.variables as TemplateVariable[], a, clinic, template.locale);
+    try {
+      return await this.prisma.message.create({
+        data: {
+          patientId: a.patientId, appointmentId: a.id, templateId: template.id, followUpRuleId: ruleId, channel: 'WHATSAPP', direction: 'OUTBOUND', purpose,
+          status: 'QUEUED', phone, body: renderTemplate(template.body, values), templateParams: values, dedupeKey, scheduledAt: now,
+        },
+      });
+    } catch (e) {
+      if (isUniqueViolation(e)) return null;
+      throw e;
+    }
+  }
+
   /** Called after an appointment is booked or cancelled. Never throws: messaging must not break scheduling. */
   async onAppointmentEvent(appointmentId: string, event: 'created' | 'cancelled'): Promise<void> {
     try {
@@ -200,22 +249,46 @@ export class MessagingService {
     return this.running;
   }
 
+  /** Registered by the follow-up module (avoids a circular module dependency). */
+  setPassHook(hook: PassHook | null): void {
+    this.passHook = hook;
+  }
+
   private async runPass(now: Date): Promise<ProcessResult> {
-    const result: ProcessResult = { sent: 0, failed: 0, retried: 0, cancelled: 0, remindersQueued: 0 };
+    const result: ProcessResult = { sent: 0, failed: 0, retried: 0, cancelled: 0, remindersQueued: 0, followUpsQueued: 0, tasksCreated: 0 };
     await this.prisma.message.updateMany({
       where: { status: 'SENDING', updatedAt: { lt: new Date(now.getTime() - STUCK_MS) } },
       data: { status: 'FAILED', failedAt: now, errorCode: 'interrupted', errorMessage: 'Sending was interrupted; the message may or may not have been delivered.' },
     });
+    // Follow-up rules also create staff tasks, so they run even when WhatsApp is off.
+    if (this.passHook) {
+      try {
+        const f = await this.passHook(now);
+        result.followUpsQueued = f.messagesQueued;
+        result.tasksCreated = f.tasksCreated;
+      } catch (e) {
+        this.logger.error(`Follow-up rules failed: ${(e as Error).message}`);
+      }
+    }
     const active = await this.settings.active();
-    if (!active) return result;
-    if (active.config.remindersEnabled) result.remindersQueued = await this.scheduleReminders(now, active.config.reminderHoursBefore);
+    if (active) {
+      if (active.config.remindersEnabled) result.remindersQueued = await this.scheduleReminders(now, active.config.reminderHoursBefore);
+      const base = { status: 'QUEUED', channel: 'WHATSAPP', direction: 'OUTBOUND', scheduledAt: { lte: now } } as const;
+      // Appointment and follow-up messages first: a large campaign never delays a reminder.
+      const due = await this.prisma.message.findMany({ where: { ...base, campaignId: null }, orderBy: { scheduledAt: 'asc' }, take: BATCH });
+      const campaign = await this.prisma.message.findMany({
+        where: { ...base, campaignId: { not: null }, campaign: { status: 'SENDING' } },
+        orderBy: { scheduledAt: 'asc' },
+        take: CAMPAIGN_BATCH,
+      });
+      await this.deliverAll([...due, ...campaign], active, now, result);
+    }
+    await this.completeCampaigns(now);
+    return result;
+  }
 
-    const due = await this.prisma.message.findMany({
-      where: { status: 'QUEUED', channel: 'WHATSAPP', direction: 'OUTBOUND', scheduledAt: { lte: now } },
-      orderBy: { scheduledAt: 'asc' },
-      take: BATCH,
-    });
-    for (const m of due) {
+  private async deliverAll(messages: MessageRow[], active: ActiveWhatsapp, now: Date, result: ProcessResult): Promise<void> {
+    for (const m of messages) {
       // One faulty message must not block the rest of the queue. A message left in SENDING
       // is reported as interrupted by a later pass (STUCK_MS), never silently resent.
       try {
@@ -225,7 +298,15 @@ export class MessagingService {
         this.logger.error(`Message ${m.id} could not be processed: ${(e as Error).message}`);
       }
     }
-    return result;
+  }
+
+  /** A sending campaign is completed once none of its messages is waiting or being sent. */
+  private async completeCampaigns(now: Date): Promise<void> {
+    const sending = await this.prisma.campaign.findMany({ where: { status: 'SENDING' }, select: { id: true } });
+    for (const c of sending) {
+      const pending = await this.prisma.message.count({ where: { campaignId: c.id, status: { in: ['QUEUED', 'SENDING'] } } });
+      if (!pending) await this.prisma.campaign.updateMany({ where: { id: c.id, status: 'SENDING' }, data: { status: 'COMPLETED', completedAt: now } });
+    }
   }
 
   private async scheduleReminders(now: Date, hoursBefore: number): Promise<number> {
@@ -258,7 +339,28 @@ export class MessagingService {
 
   /** Is an appointment message still relevant (appointment unchanged, consent kept)? */
   private async obsoleteReason(m: MessageRow, now: Date): Promise<string | null> {
-    if (!m.purpose || !m.appointmentId) return null;
+    if (!m.purpose) return null;
+    if (m.purpose === 'MARKETING') {
+      if (!m.patientId) return null;
+      const p = await this.prisma.patient.findUnique({ where: { id: m.patientId }, select: { whatsappConsentAt: true, marketingConsentAt: true, archivedAt: true } });
+      if (!p || !p.whatsappConsentAt || !p.marketingConsentAt || p.archivedAt) return 'The patient withdrew consent to promotional messages or was archived.';
+      if (m.campaignId) {
+        const c = await this.prisma.campaign.findUnique({ where: { id: m.campaignId }, select: { status: true } });
+        if (c?.status === 'CANCELLED') return 'The campaign was cancelled.';
+      }
+      return null;
+    }
+    if (isFollowUpPurpose(m.purpose)) {
+      if (!m.patientId) return null;
+      const p = await this.prisma.patient.findUnique({ where: { id: m.patientId }, select: { whatsappConsentAt: true, archivedAt: true } });
+      if (!p || !p.whatsappConsentAt || p.archivedAt) return 'The patient withdrew WhatsApp consent or was archived.';
+      if (m.followUpRuleId) {
+        const rule = await this.prisma.followUpRule.findUnique({ where: { id: m.followUpRuleId }, select: { isActive: true } });
+        if (rule && !rule.isActive) return 'The follow-up rule was disabled.';
+      }
+      return null;
+    }
+    if (!isAppointmentPurpose(m.purpose) || !m.appointmentId) return null;
     const a = await this.prisma.appointment.findUnique({ where: { id: m.appointmentId }, include: { patient: { select: { whatsappConsentAt: true, archivedAt: true } } } });
     if (!a) return 'The appointment no longer exists.';
     if (!a.patient.whatsappConsentAt || a.patient.archivedAt) return 'The patient withdrew WhatsApp consent or was archived.';
@@ -269,7 +371,7 @@ export class MessagingService {
     return null;
   }
 
-  private async claimAndDeliver(m: MessageRow, active: ActiveWhatsapp, now = new Date()): Promise<keyof Omit<ProcessResult, 'remindersQueued'> | null> {
+  private async claimAndDeliver(m: MessageRow, active: ActiveWhatsapp, now = new Date()): Promise<Counter | null> {
     const claim = await this.prisma.message.updateMany({ where: { id: m.id, status: 'QUEUED' }, data: { status: 'SENDING', attempts: { increment: 1 } } });
     if (claim.count !== 1) return null; // another worker took it
 
@@ -347,6 +449,9 @@ export class MessagingService {
     if (patient.archivedAt) throw new AppError(HttpStatus.CONFLICT, ERROR_CODES.patientArchived, 'Archived patient');
     const template = await this.prisma.messageTemplate.findFirst({ where: { id: input.templateId, isActive: true } });
     if (!template) throw new AppError(HttpStatus.NOT_FOUND, ERROR_CODES.templateNotFound, 'Template not found');
+    if (template.purpose === 'MARKETING' && !patient.marketingConsentAt) {
+      throw new AppError(HttpStatus.CONFLICT, ERROR_CODES.marketingNoConsent, 'The patient has not consented to promotional messages');
+    }
 
     let message: MessageRow | null;
     if (input.appointmentId) {
@@ -512,6 +617,8 @@ export class MessagingService {
       if (isUniqueViolation(e)) return false; // Meta retried a delivery we already stored
       throw e;
     }
+    // "STOP" withdraws consent to promotional messages (appointment messages are unaffected).
+    if (isOptOutReply(text) && (await this.optOut(phone))) return true;
     await this.notifications.notifyPermission(
       'communications.view',
       'MESSAGE_RECEIVED',
@@ -532,6 +639,31 @@ export class MessagingService {
         .finally(() => this.inboundTasks.delete(task));
       this.inboundTasks.add(task);
     }
+    return true;
+  }
+
+  /**
+   * Withdraws marketing consent for every patient using this number and cancels their
+   * queued campaign messages. Returns false when no patient had marketing consent, so the
+   * reply is then handled as an ordinary message.
+   */
+  private async optOut(phone: string): Promise<boolean> {
+    const patients = await this.prisma.patient.findMany({
+      where: { marketingConsentAt: { not: null }, OR: [{ phone }, { guardianPhone: phone }, { phoneSecondary: phone }] },
+      select: { id: true },
+    });
+    if (!patients.length) return false;
+    const ids = patients.map((p) => p.id);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.patient.updateMany({ where: { id: { in: ids } }, data: { marketingConsentAt: null } });
+      await tx.message.updateMany({
+        where: { patientId: { in: ids }, purpose: 'MARKETING', status: 'QUEUED' },
+        data: { status: 'CANCELLED', errorCode: 'opted_out', errorMessage: 'The patient replied STOP.' },
+      });
+      for (const id of ids) {
+        await this.audit.log({ action: AuditAction.marketingOptedOut, actorId: null, entityType: 'patient', entityId: id, metadata: { channel: 'WHATSAPP' } }, tx);
+      }
+    });
     return true;
   }
 

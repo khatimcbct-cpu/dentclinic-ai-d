@@ -6,12 +6,13 @@ Each clinic runs **its own installation** (web front-end + API + MySQL database)
 hosting or a VPS. Patient data stays in the clinic's database. A future central licence server
 (Phase 7) will never receive patient data.
 
-> **Status: Phase 4 (AI receptionist) complete.** Phase 1 delivered authentication, users, roles
+> **Status: Phase 5 (telephony, marketing, follow-ups) complete.** Phase 1 delivered authentication, users, roles
 > and permissions, clinic settings, branches, audit log, first-run setup and dashboard. Phase 2 added the
 > patient CRM, practitioners, rooms, appointment types and the appointment calendar. Phase 3 added WhatsApp
 > messaging, automatic appointment messages, the communication history and notifications. Phase 4 adds the AI
-> receptionist (OpenAI) on WhatsApp, with voice-note transcription, scheduling tools and a test console.
-> Telephony, marketing and finance come in later phases (see `CHANGELOG.md`).
+> receptionist (OpenAI) on WhatsApp, with voice-note transcription, scheduling tools and a test console. Phase 5
+> adds team tasks, automatic follow-ups, consent-based WhatsApp campaigns and the call log with IP PBX integration.
+> Finance, analytics and reports come next (see `CHANGELOG.md`).
 
 ## Features (Phase 1)
 
@@ -54,6 +55,14 @@ hosting or a VPS. Patient data stays in the clinic's database. A future central 
 - Voice notes transcribed (WhatsApp and the console microphone); audio never stored
 - Hand-off to staff on request, limits, provider errors or unsent replies, with notifications; staff can hand a conversation back or close it; the assistant stays silent for 12 h after a staff reply
 - Console (`/ai-receptionist`): conversation list and transcripts with tool steps, test as an unknown caller or as a patient, microphone dictation; dashboard figures
+
+## Features (Phase 5)
+
+- Team tasks (`/follow-ups`): call-backs, follow-ups, recalls, missed appointments; assignment with notification, due dates, overdue view, closing with an outcome
+- Automatic follow-ups: after a completed appointment (optionally per type), after a no-show, or a recall after N days without a visit. Action: approved WhatsApp template, a task, or WhatsApp with a task as fallback; each appointment handled once per rule
+- WhatsApp campaigns (`/campaigns`): separate marketing consent, non-medical segments (inactivity, last visit, age, sex, wilaya, branch, language), live recipient count, draft → launch → stop, delivery statistics, automatic `STOP` opt-out
+- Call log (`/calls`): manual entries, daily figures, call-back tasks for missed calls; IP PBX events (Asterisk, FreePBX, 3CX…) signed with an encrypted secret, idempotent, no audio received ([TELEPHONY.md](documentation/TELEPHONY.md))
+- Dashboard figures for tasks, calls and campaigns
 
 ## Stack
 
@@ -115,4 +124,5 @@ documentation         Architecture, installation, deployment, security and opera
 - [Security](documentation/SECURITY.md)
 - [Backup and restore](documentation/BACKUP_RESTORE.md)
 - [Environment variables](documentation/ENVIRONMENT_VARIABLES.md)
+- [Telephony (IP PBX)](documentation/TELEPHONY.md)
 - [Changelog](CHANGELOG.md)

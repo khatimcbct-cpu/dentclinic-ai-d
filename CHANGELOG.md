@@ -4,7 +4,54 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## [Unreleased]
 
+## [0.5.0] — 2027-01-01 — Phase 5: telephony, marketing and follow-up automation
+
 ### Added
+- **Team tasks** (`/follow-ups`, permissions `followups.view`, `followups.manage`):
+  - types: call back, follow-up, recall, missed appointment, other;
+  - linked to a patient or to a bare phone number;
+  - due date, assignee (notified with `TASK_ASSIGNED`), filters (mine, unassigned, overdue, today);
+  - closing as done or cancelled, with an outcome; summary figures.
+- **Automatic follow-ups** (`followups.configure`):
+  - rules after a completed appointment (1–365 days, optionally per appointment type), after a no-show (0–60 days),
+    or a recall after 30–1095 days without a visit or booking;
+  - action: approved WhatsApp template (new purposes `FOLLOW_UP`, `NO_SHOW`, `RECALL`), a task, or WhatsApp with a
+    task as fallback;
+  - runs in the existing background pass (worker and `messaging-run` cron). Each appointment is handled once per
+    rule. A new rule looks back at most 7 days. Patients who have already rebooked are skipped.
+- **WhatsApp campaigns** (`/campaigns`, `marketing.view`, `marketing.manage`):
+  - separate marketing consent on the patient file (requires WhatsApp consent);
+  - segments on non-medical criteria only, with a live recipient count;
+  - `MARKETING` templates limited to name and clinic variables;
+  - launch freezes the list (≤ 5000), and messages go out 20 per pass after appointment messages;
+  - consent is re-checked before each send; the campaign can be stopped; statistics (sent, delivered, read,
+    failed);
+  - a `STOP` reply removes the marketing consent and cancels pending campaign messages.
+- **Calls** (`/calls`, `calls.view`, `calls.log`):
+  - manual call log with an optional call-back task, and today's figures.
+- **IP PBX integration** (`/settings/telephony`, `calls.configure`):
+  - `POST /api/v1/telephony/events`, authenticated by HMAC-SHA256 signature (or Bearer) with a secret stored
+    encrypted and shown once;
+  - idempotent by call ID; patient matched only when unambiguous;
+  - a missed call creates a call-back task and a `MISSED_CALL` notification; an answered outbound call closes the
+    matching call-back tasks;
+  - see `documentation/TELEPHONY.md`.
+- Dashboard sections for tasks, calls and campaigns. Audit entries for every new action.
+- Translations (FR/AR/EN) for all new screens, errors, permissions and notifications.
+
+### Changed
+- `message_templates` is no longer unique on purpose + language (several marketing templates can coexist). The API
+  still allows one template per appointment/follow-up purpose and language.
+- The background pass sends transactional messages before campaign messages, in separate batches.
+
+### Database
+- Migration `20270101100000_phase5_followups_marketing_telephony`:
+  - new tables `follow_up_rules`, `follow_up_tasks`, `campaigns`, `call_logs`, `telephony_config`;
+  - new columns `patients.marketing_consent_at`, `messages.campaign_id`, `messages.follow_up_rule_id`;
+  - new enum values.
+  - Applied automatically at start-up when `AUTO_MIGRATE` is on.
+
+### Packaging and installation: added
 - `install.sh` in the release package: a guided installer. It asks for the domain and the MySQL credentials,
   generates the encryption key and writes `.env` (mode 600). It then runs the migrations and prints the
   cPanel *Setup Node.js App* values and the cron line.
@@ -15,7 +62,7 @@ All notable changes to this project are documented here. Versions follow [Semant
   `storage/encryption.key` and applies pending migrations at start-up (`AUTO_MIGRATE`). See
   ENVIRONMENT_VARIABLES.md.
 
-### Changed
+### Packaging and installation: changed
 - The release package drops from about 163 MB to about 24 MB.
   - A built-in migration runner (`api/dist/cli/migrate.js`, used by `migrate.sh`) replaces the bundled
     Prisma CLI (~370 MB). It uses the same `_prisma_migrations` table, checksums and advisory lock, so a
@@ -27,12 +74,12 @@ All notable changes to this project are documented here. Versions follow [Semant
   avoids hosts that route `/api` to the root application. While the API cannot start, `/api/v1/health` explains
   the cause in plain French. `apps/api/src/start.ts` holds the start-up shared by `main.ts` and `handler.ts`.
 
-### Fixed
+### Packaging and installation: fixed
 - API processes starting together (Passenger) no longer crash on duplicate reference data. The setup
   token stays the same across restarts and processes: the token file is the source of truth, created
   exclusively by the first process.
 
-### Changed (packaging)
+### Packaging and installation: changed (scripts)
 - `migrate.sh` honours `NODE_BIN`, so it works without activating the cPanel Node.js environment.
 
 ## [0.4.0] — 2026-12-06 — Phase 4: AI receptionist

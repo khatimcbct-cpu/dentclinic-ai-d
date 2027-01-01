@@ -32,7 +32,11 @@ export class MessagingWorker implements OnApplicationBootstrap, OnApplicationShu
   private async tick(): Promise<void> {
     try {
       const r = await this.messaging.processDue();
-      if (r.sent || r.failed || r.remindersQueued) this.logger.log(`Messaging: ${r.remindersQueued} reminder(s) queued, ${r.sent} sent, ${r.failed} failed, ${r.retried} to retry`);
+      if (r.sent || r.failed || r.remindersQueued || r.followUpsQueued || r.tasksCreated) {
+        this.logger.log(
+          `Messaging: ${r.remindersQueued} reminder(s) and ${r.followUpsQueued} follow-up(s) queued, ${r.tasksCreated} task(s) created, ${r.sent} sent, ${r.failed} failed, ${r.retried} to retry`,
+        );
+      }
     } catch (e) {
       this.logger.error(`Messaging pass failed: ${(e as Error).message}`);
     }

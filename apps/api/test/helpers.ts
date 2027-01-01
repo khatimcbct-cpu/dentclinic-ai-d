@@ -28,6 +28,7 @@ export async function resetDatabase(): Promise<void> {
   try {
     await prisma.$executeRawUnsafe('SET FOREIGN_KEY_CHECKS = 0');
     for (const table of [
+      'follow_up_tasks', 'call_logs', 'telephony_config', 'campaigns', 'follow_up_rules',
       'ai_messages', 'ai_conversations', 'ai_config', 'notifications', 'messages', 'message_templates', 'whatsapp_config',
       'appointments', 'appointment_types', 'rooms', 'practitioner_branches', 'practitioners', 'patients', 'sequences',
       'audit_logs', 'sessions', 'user_branches', 'user_roles', 'role_permissions', 'users',

@@ -1,10 +1,25 @@
 import { z } from 'zod';
 import { idSchema, localeSchema, optionalText, paginationQuerySchema, requiredText } from './common.js';
+import { MARKETING_TEMPLATE_VARIABLES } from './campaigns.js';
 import { optionalIdSchema } from './patients.js';
 
 /** Why an automatic or template message is sent. */
-export const MESSAGE_PURPOSES = ['APPOINTMENT_CONFIRMATION', 'APPOINTMENT_REMINDER', 'APPOINTMENT_CANCELLATION'] as const;
+export const MESSAGE_PURPOSES = [
+  'APPOINTMENT_CONFIRMATION',
+  'APPOINTMENT_REMINDER',
+  'APPOINTMENT_CANCELLATION',
+  'FOLLOW_UP',
+  'RECALL',
+  'NO_SHOW',
+  'MARKETING',
+] as const;
 export type MessagePurpose = (typeof MESSAGE_PURPOSES)[number];
+/** Purposes tied to a future appointment (cancelled when the appointment changes). */
+export const APPOINTMENT_PURPOSES = ['APPOINTMENT_CONFIRMATION', 'APPOINTMENT_REMINDER', 'APPOINTMENT_CANCELLATION'] as const satisfies readonly MessagePurpose[];
+/** Purposes used by the automatic follow-up rules (the appointment is a past one). */
+export const FOLLOW_UP_PURPOSES = ['FOLLOW_UP', 'RECALL', 'NO_SHOW'] as const satisfies readonly MessagePurpose[];
+/** Several MARKETING templates may exist per language; the other purposes have one per language. */
+export const isSingleTemplatePurpose = (p: MessagePurpose) => p !== 'MARKETING';
 
 /** WHATSAPP messages go through the provider; the others are entries in the contact log. */
 export const MESSAGE_CHANNELS = ['WHATSAPP', 'PHONE', 'IN_PERSON', 'OTHER'] as const;
@@ -103,7 +118,11 @@ export const messageTemplateSchema = z
     variables: z.array(z.enum(TEMPLATE_VARIABLES, 'errors.templateVariableUnknown')).max(10),
     isActive: z.boolean().default(true),
   })
-  .refine((t) => countPlaceholders(t.body) === t.variables.length, { message: 'errors.templateVariableCount', path: ['variables'] });
+  .refine((t) => countPlaceholders(t.body) === t.variables.length, { message: 'errors.templateVariableCount', path: ['variables'] })
+  .refine((t) => t.purpose !== 'MARKETING' || t.variables.every((v) => (MARKETING_TEMPLATE_VARIABLES as readonly string[]).includes(v)), {
+    message: 'errors.templateVariableMarketing',
+    path: ['variables'],
+  });
 export type MessageTemplateInput = z.input<typeof messageTemplateSchema>;
 
 export interface MessageTemplateDto {
@@ -194,7 +213,7 @@ export interface ThreadDto {
   whatsappConsent: boolean;
 }
 
-export const NOTIFICATION_TYPES = ['MESSAGE_RECEIVED', 'MESSAGE_FAILED', 'AI_HANDOFF', 'AI_BOOKED'] as const;
+export const NOTIFICATION_TYPES = ['MESSAGE_RECEIVED', 'MESSAGE_FAILED', 'AI_HANDOFF', 'AI_BOOKED', 'MISSED_CALL', 'TASK_ASSIGNED'] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 export interface NotificationDto {

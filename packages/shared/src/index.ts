@@ -19,3 +19,6 @@ export * from './schemas/rooms.js';
 export * from './schemas/appointments.js';
 export * from './schemas/messaging.js';
 export * from './schemas/ai.js';
+export * from './schemas/followups.js';
+export * from './schemas/campaigns.js';
+export * from './schemas/telephony.js';

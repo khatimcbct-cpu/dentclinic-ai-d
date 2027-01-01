@@ -11,6 +11,6 @@ import { WhatsappClient } from './whatsapp.client.js';
 @Module({
   controllers: [CommunicationsController, MessagingSettingsController, NotificationsController, WhatsappWebhookController],
   providers: [WhatsappClient, MessagingSettingsService, MessagingService, CommunicationsService, NotificationsService, MessagingWorker],
-  exports: [MessagingService, NotificationsService],
+  exports: [MessagingService, MessagingSettingsService, NotificationsService],
 })
 export class CommunicationsModule {}

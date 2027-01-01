@@ -55,6 +55,18 @@ export const ERROR_CODES = {
   aiLimitReached: 'errors.aiLimitReached',
   aiConversationClosed: 'errors.aiConversationClosed',
   audioInvalid: 'errors.audioInvalid',
+  marketingNoConsent: 'errors.marketingNoConsent',
+  marketingNeedsWhatsapp: 'errors.marketingNeedsWhatsapp',
+  followUpDelayRange: 'errors.followUpDelayRange',
+  taskSubjectRequired: 'errors.taskSubjectRequired',
+  taskClosed: 'errors.taskClosed',
+  templateVariableMarketing: 'errors.templateVariableMarketing',
+  templatePurposeMismatch: 'errors.templatePurposeMismatch',
+  campaignNotEditable: 'errors.campaignNotEditable',
+  campaignNoRecipients: 'errors.campaignNoRecipients',
+  campaignTooLarge: 'errors.campaignTooLarge',
+  telephonyDisabled: 'errors.telephonyDisabled',
+  telephonySignature: 'errors.telephonySignature',
   internal: 'errors.internal',
 } as const;
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

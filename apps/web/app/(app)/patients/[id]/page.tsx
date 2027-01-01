@@ -107,6 +107,7 @@ function PatientPage() {
     [t('patients.privacyNotice'), p.privacyNoticeAt],
     [t('patients.smsConsent'), p.smsConsentAt],
     [t('patients.whatsappConsent'), p.whatsappConsentAt],
+    [t('patients.marketingConsent'), p.marketingConsentAt],
   ] as const;
 
   return (

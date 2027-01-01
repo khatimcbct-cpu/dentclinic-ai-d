@@ -141,6 +141,7 @@ export class PatientsService {
       primaryBranchId: p.primaryBranchId,
       smsConsentAt: p.smsConsentAt?.toISOString() ?? null,
       whatsappConsentAt: p.whatsappConsentAt?.toISOString() ?? null,
+      marketingConsentAt: p.marketingConsentAt?.toISOString() ?? null,
       privacyNoticeAt: p.privacyNoticeAt?.toISOString() ?? null,
       archivedAt: p.archivedAt?.toISOString() ?? null,
       createdAt: p.createdAt.toISOString(),
@@ -196,12 +197,13 @@ export class PatientsService {
     const now = new Date();
     /** Keeps the original consent date when consent is unchanged. */
     const consent = (given: boolean, existing: Date | null | undefined) => (given ? (existing ?? now) : null);
-    const { smsConsent, whatsappConsent, privacyNoticeAcknowledged, dateOfBirth, ...rest } = input;
+    const { smsConsent, whatsappConsent, marketingConsent, privacyNoticeAcknowledged, dateOfBirth, ...rest } = input;
     return {
       ...rest,
       dateOfBirth: dateOnly(dateOfBirth),
       smsConsentAt: consent(smsConsent, current?.smsConsentAt),
       whatsappConsentAt: consent(whatsappConsent, current?.whatsappConsentAt),
+      marketingConsentAt: consent(marketingConsent && whatsappConsent, current?.marketingConsentAt),
       privacyNoticeAt: consent(privacyNoticeAcknowledged, current?.privacyNoticeAt),
     };
   }

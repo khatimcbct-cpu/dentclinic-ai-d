@@ -51,6 +51,7 @@ function toFormValues(p: PatientDto | null, locale: 'fr' | 'ar' | 'en'): FormInp
     primaryBranchId: p?.primaryBranchId ?? '',
     smsConsent: Boolean(p?.smsConsentAt),
     whatsappConsent: Boolean(p?.whatsappConsentAt),
+    marketingConsent: Boolean(p?.marketingConsentAt),
     privacyNoticeAcknowledged: Boolean(p?.privacyNoticeAt),
   } as FormInput;
 }
@@ -225,6 +226,7 @@ export function PatientForm({ patient, onSaved, onCancel }: { patient: PatientDt
               ['privacyNoticeAcknowledged', 'patients.privacyNotice', patient?.privacyNoticeAt],
               ['smsConsent', 'patients.smsConsent', patient?.smsConsentAt],
               ['whatsappConsent', 'patients.whatsappConsent', patient?.whatsappConsentAt],
+              ['marketingConsent', 'patients.marketingConsent', patient?.marketingConsentAt],
             ] as const
           ).map(([name, label, since]) => (
             <label key={name} className="flex items-start gap-2 text-sm">
@@ -235,6 +237,9 @@ export function PatientForm({ patient, onSaved, onCancel }: { patient: PatientDt
               </span>
             </label>
           ))}
+          {form.formState.errors.marketingConsent?.message && (
+            <p className="text-sm text-destructive" role="alert">{fieldError(i18n, form.formState.errors.marketingConsent.message)}</p>
+          )}
         </CardContent>
       </Card>
 

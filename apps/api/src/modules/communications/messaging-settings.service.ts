@@ -2,6 +2,7 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import type { Prisma } from '@dentclinic/database';
 import {
   ERROR_CODES,
+  isSingleTemplatePurpose,
   type MessagePurpose,
   type MessageTemplateDto,
   type TemplateVariable,
@@ -208,6 +209,7 @@ export class MessagingSettingsService {
   }
 
   private async assertUnique(input: TemplateInput, excludeId?: string) {
+    if (!isSingleTemplatePurpose(input.purpose)) return;
     const clash = await this.prisma.messageTemplate.findFirst({ where: { purpose: input.purpose, locale: input.locale, ...(excludeId ? { NOT: { id: excludeId } } : {}) } });
     if (clash) {
       throw new AppError(HttpStatus.CONFLICT, ERROR_CODES.templateTaken, 'A template already exists for this purpose and language', [
