@@ -206,6 +206,77 @@ marketing consent and cancels their pending campaign messages.
 | `POST /telephony/settings/secret` | `calls.configure` | Generates a new webhook secret and returns it **once** |
 | `POST /telephony/events` | public, signed | PBX events. See [TELEPHONY.md](TELEPHONY.md) |
 
+## Endpoints (Phase 6)
+
+Amounts are **integer centimes** in requests and responses (`250050` = 2 500,50 DA); the database stores
+`DECIMAL(12,2)`. Dates are `YYYY-MM-DD` in the clinic calendar (Africa/Algiers). Every list is limited to the
+user's branches; a branch outside the user's scope returns `403`.
+
+### Price list
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /treatments?search&includeInactive` | `finance.view` | Treatments (code, name, category, price) |
+| `POST /treatments`, `PUT/DELETE /treatments/:id` | `finance.configure` | `{ code?, name, category?, price, isActive }`. Codes are upper-cased and unique (`409 errors.treatmentCodeTaken`). Deleting is a soft delete; existing invoices keep their text and prices |
+
+### Invoices
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /invoices?search&status&payment&patientId&branchId&practitionerId&from&to&page&pageSize` | `finance.view` | Drafts first, then issued/cancelled by date. `payment`: `UNPAID`, `PARTIAL`, `PAID`, `OUTSTANDING` |
+| `GET /invoices/totals?…same filters` | `finance.view` | `{ count, invoiced, paid, balance }` over issued invoices |
+| `GET /invoices/:id` | `finance.view` | Invoice with lines and payments |
+| `GET /invoices/:id/document` | `finance.view` | `{ invoice, issuer }`: the invoice plus the clinic's legal identity (name, address, NIF, NIS, RC, AI) and branch, for the printable page |
+| `POST /invoices` | `finance.invoice` | `{ patientId, branchId, practitionerId?, appointmentId?, dueDate?, discount, notes?, lines: [{ treatmentId?, description, quantity, unitPrice, discount }], issue }` (1–50 lines). Totals are computed by the server. `issue: true` issues at once |
+| `PUT /invoices/:id` | `finance.invoice` | Drafts only (`409 errors.invoiceNotEditable`); replaces the lines |
+| `POST /invoices/:id/issue` | `finance.invoice` | Assigns the next number `F<year>-NNNNN` (gap-free, in the transaction) and the issue date |
+| `DELETE /invoices/:id` | `finance.invoice` | Drafts only |
+| `POST /invoices/:id/cancel` | `finance.void` | `{ reason }`. Issued invoices with no active payment only (`409 errors.invoiceHasPayments`). The invoice keeps its number |
+
+Errors: `errors.invoiceEmpty`, `errors.discountTooHigh`, `errors.invoicePatientMismatch` (the appointment belongs to
+another patient), archived patient or unknown treatment → `400`.
+
+### Payments
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /payments?search&method&branchId&patientId&from&to&includeVoided&page&pageSize` | `finance.view` | Payments with `sum` of the non-voided ones |
+| `POST /payments` | `finance.payment` | `{ invoiceId, amount, method, reference?, paidAt?, note? }`. Methods: `CASH`, `CIB`, `EDAHABIA`, `CCP`, `BANK_TRANSFER`, `CHEQUE`, `OTHER`. The invoice row is locked (`SELECT … FOR UPDATE`): issued only (`errors.invoiceNotIssued`), amount ≤ balance (`409 errors.paymentExceedsBalance`), not in the future (`errors.paymentInFuture`), cash day open for cash payments (`409 errors.cashDayClosed`). Receipt number `R<year>-NNNNN` |
+| `POST /payments/:id/void` | `finance.void` | `{ reason }`. Restores the invoice balance; the receipt stays, marked as voided |
+
+These record payments received at the clinic. **No online payment is processed**; CIB and Edahabia are recorded
+as methods (terminal at the desk), with an optional transaction reference.
+
+### Expenses
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /expenses?category&branchId&from&to&page&pageSize` | `finance.expenses` | Expenses with `sum` |
+| `POST /expenses`, `PUT /expenses/:id` | `finance.expenses` | `{ branchId, category, description, supplier?, amount, method, reference?, expenseDate }`. Not in the future (`errors.expenseInFuture`); cash expenses need the cash day open |
+| `POST /expenses/:id/delete` | `finance.expenses` | `{ reason }` (soft delete, audited) |
+
+### Cash register
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /cash/day?branchId&date` | `finance.cash` | Movements of the day, totals by method, cash in/out, suggested opening float (last counted amount), closing if any |
+| `POST /cash/close` | `finance.cash` | `{ branchId, date, openingCash, counted, note? }`. The server computes `expected = opening + cash in − cash out` and the difference. One closing per branch and day (`409 errors.cashAlreadyClosed`); not for a future day. Once closed, cash payments, voids and cash expenses of that day are refused |
+| `GET /cash/closings?branchId&page&pageSize` | `finance.cash` | Closing history |
+| `POST /cash/closings/:id/reopen` | `finance.void` | `{ reason }`. Removes the closing; its values stay in the audit log |
+
+### Reports and exports
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /reports?from&to&branchId&granularity=day\|month` | `reports.activity`, `reports.finance` or `marketing.view` | Up to 366 days. Sections: `activity` (appointments, no-show rate, new/returning patients), `doctors` (per practitioner; amounts only with `reports.finance`), `telephony`, `ai` (need `reports.activity`); `finance` (invoiced, collected, expenses, net, by method, by category, outstanding with aging) needs `reports.finance`; `marketing` (campaign results, opt-outs, new consents) needs `marketing.view`. A section the user may not see is `null` |
+| `GET /reports/export?dataset&from&to&branchId&granularity&locale` | `reports.export` + the dataset's permission | CSV (UTF-8 with BOM). `fr`/`ar`: `;` separator and decimal comma, `en`: `,` and `.`. Datasets: `appointments`, `patients`, `doctors`, `revenue`, `invoices`, `payments`, `expenses`, `outstanding`, `marketing`, `telephony`, `ai`. Cells starting with `= + - @` are prefixed with `'` (formula injection). At most 50 000 rows. Each export is audited (`reports.exported`) |
+
+Calls, campaigns and AI figures are clinic-wide (they have no branch). Campaign “booked after” counts recipients who
+booked within 30 days of the launch: an indicator, not proof of causality.
+
+PDF: invoices (`/print/invoices/:id`) and reports (`/print/reports`) are print-ready pages rendered by the browser,
+which produces the PDF (“Save as PDF”), so Arabic is shaped correctly.
+
 ## Example (curl)
 
 ```bash

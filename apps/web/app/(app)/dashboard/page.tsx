@@ -3,7 +3,7 @@ import type { BranchDto, DashboardSummary } from '@dentclinic/shared';
 import type { MessageKey } from '@dentclinic/translations';
 import { Alert, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, cn, Input, Label, NativeSelect, Skeleton } from '@dentclinic/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Activity, AlarmClock, Bot, Building2, CalendarCheck, CalendarDays, CheckCircle2, Circle, Clock, Hand, KeyRound, ListTodo, Megaphone, MessageCircle, PhoneIncoming, PhoneMissed, PhoneOutgoing, Send, TriangleAlert, UserX, Users, UsersRound } from 'lucide-react';
+import { Activity, AlarmClock, Banknote, HandCoins, Receipt, Stethoscope, Wallet, Bot, Building2, CalendarCheck, CalendarDays, CheckCircle2, Circle, Clock, Hand, KeyRound, ListTodo, Megaphone, MessageCircle, PhoneIncoming, PhoneMissed, PhoneOutgoing, Send, TriangleAlert, UserX, Users, UsersRound } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { PageHeader } from '@/components/page-header';
@@ -17,6 +17,7 @@ import { can, useCurrentUser } from '@/lib/session';
 import { DailyBarChart } from './daily-bar-chart';
 import { AppointmentStatusBadge } from '@/components/appointments/appointment-details-dialog';
 import { usePractitionerName } from '@/lib/scheduling';
+import { formatCents } from '@/lib/money';
 
 const PRESETS: RangePreset[] = ['today', 'last7', 'last30', 'thisMonth'];
 
@@ -112,7 +113,7 @@ function Dashboard() {
 
       {summary.error && <Alert variant="error" className="mb-6">{errorMessage(i18n, summary.error)}</Alert>}
 
-      {s && (s.patients || s.appointments || s.messaging || s.ai || s.followUps || s.calls || s.marketing) && (
+      {s && (s.patients || s.appointments || s.messaging || s.ai || s.followUps || s.calls || s.marketing || s.finance || s.doctors) && (
         <>
           <div className={cn('mb-6 grid gap-4 empty:hidden sm:grid-cols-2 xl:grid-cols-4', summary.isFetching && 'opacity-80 transition-opacity')}>
             {s.patients && (
@@ -174,6 +175,53 @@ function Dashboard() {
                 </CardContent>
               </Card>
             </div>
+          )}
+          {s.finance && (
+            <section className="mb-6" aria-labelledby="dash-finance">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 id="dash-finance" className="text-sm font-semibold text-muted-foreground">{t('dashboard.financeTitle')}</h2>
+                {can(user, 'reports.finance') && (
+                  <Button asChild variant="link" size="sm" className="px-0">
+                    <Link href="/reports">{t('dashboard.openReports')}</Link>
+                  </Button>
+                )}
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <Kpi label={t('dashboard.collectedToday')} value={formatCents(s.finance.collectedToday, locale)} icon={Banknote} />
+                <Kpi label={t('dashboard.collectedMonth')} value={formatCents(s.finance.collectedMonth, locale)} icon={HandCoins} />
+                <Kpi
+                  label={t('dashboard.collectedPeriod')}
+                  value={formatCents(s.finance.collected, locale)}
+                  sub={t('dashboard.invoicedExpenses', { invoiced: formatCents(s.finance.invoiced, locale), expenses: formatCents(s.finance.expenses, locale) })}
+                  icon={Wallet}
+                />
+                <Kpi
+                  label={t('dashboard.outstanding')}
+                  value={formatCents(s.finance.outstanding, locale)}
+                  sub={t('dashboard.outstandingInvoices', { count: s.finance.outstandingInvoices })}
+                  icon={Receipt}
+                />
+              </div>
+            </section>
+          )}
+          {s.doctors && s.doctors.length > 0 && (
+            <section className="mb-6" aria-labelledby="dash-doctors">
+              <h2 id="dash-doctors" className="mb-3 text-sm font-semibold text-muted-foreground">{t('dashboard.doctorsTitle')}</h2>
+              <Card>
+                <ul className="divide-y">
+                  {s.doctors.map((d) => (
+                    <li key={d.practitionerId} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+                      <span className="flex items-center gap-2 font-medium"><Stethoscope className="size-4 text-muted-foreground" aria-hidden /> {d.name}</span>
+                      <span className="flex flex-wrap gap-x-4 text-muted-foreground">
+                        <span>{t('dashboard.doctorCompleted', { count: d.completed })}</span>
+                        <span>{t('dashboard.doctorNoShows', { count: d.noShows })}</span>
+                        {d.collected !== null && <span className="font-medium text-foreground tabular">{formatCents(d.collected, locale)}</span>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            </section>
           )}
           {s.messaging && (
             <section className="mb-6" aria-labelledby="dash-messaging">

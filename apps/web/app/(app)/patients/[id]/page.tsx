@@ -33,6 +33,7 @@ import { api } from '@/lib/api';
 import { formatDate, formatIsoDay, formatPhone, todayIso } from '@/lib/format';
 import { errorMessage } from '@/lib/forms';
 import { useI18n } from '@/lib/i18n';
+import { PatientBillingCard } from '@/components/finance/patient-billing-card';
 import { usePractitionerName } from '@/lib/scheduling';
 import { can, useCurrentUser } from '@/lib/session';
 import { PatientForm } from '../patient-form';
@@ -261,6 +262,7 @@ function PatientPage() {
             ) : null}
           </Card>
         )}
+        {can(me, 'finance.view') && <PatientBillingCard patientId={p.id} archived={p.isArchived} />}
         {can(me, 'communications.view') && (
           <Card className="flex flex-col lg:col-span-3">
             <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 pb-3">

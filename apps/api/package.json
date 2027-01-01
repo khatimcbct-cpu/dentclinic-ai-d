@@ -1,6 +1,6 @@
 {
   "name": "@dentclinic/api",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -16,6 +16,7 @@
   "dependencies": {
     "@dentclinic/database": "workspace:*",
     "@dentclinic/shared": "workspace:*",
+    "@dentclinic/translations": "workspace:*",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",

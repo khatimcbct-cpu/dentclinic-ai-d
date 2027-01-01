@@ -93,6 +93,22 @@ Other changes: `patients.marketing_consent_at` (separate from WhatsApp consent, 
 on purpose + language, because several `MARKETING` templates can coexist; the API still enforces one active template
 per appointment/follow-up purpose and language.
 
+## Tables (Phase 6)
+
+Amounts are `DECIMAL(12,2)` (dinars, no floating point). CHECK constraints reject negative amounts, a paid amount
+above the total, a quantity ≤ 0 and a zero payment or expense.
+
+| Table | Purpose |
+|---|---|
+| `treatments` | Price list: optional unique code, name, category, price, active flag, soft delete. |
+| `invoices` | Status (`DRAFT`, `ISSUED`, `CANCELLED`), number `F<year>-NNNNN` (unique, assigned on issue from `sequences` in the same transaction, so numbers have no gaps), patient, branch, optional practitioner and appointment, issue and due dates, subtotal, discount, total, `paid_amount` (kept in step with payments), notes, who created, issued and cancelled it, and why. |
+| `invoice_lines` | Position, description, quantity, unit price, discount, total, optional treatment (`SET NULL`); deleted with the draft. |
+| `payments` | Receipt number `R<year>-NNNNN`, invoice (`RESTRICT`), patient, branch, amount, method (`CASH`, `CIB`, `EDAHABIA`, `CCP`, `BANK_TRANSFER`, `CHEQUE`, `OTHER`), reference, date, receiver, void date, user and reason (payments are voided, never deleted). |
+| `expenses` | Branch, category, description, supplier, amount, method, reference, date, author; soft delete with user and reason. |
+| `cash_closings` | One per branch and day (`UNIQUE (branch_id, date)`): opening float, cash in, cash out, expected, counted, difference, note, who closed it and when. |
+
+Every creation, change, issue, cancellation, payment, void, closing, reopening and export is written to `audit_logs`.
+
 ## Migrations
 
 | Migration | Content |
@@ -101,6 +117,9 @@ per appointment/follow-up purpose and language.
 | `20261205150000_clinic_settings_singleton` | `CHECK (id = 1)` on `clinic_settings` |
 | `20261206082613_phase2_patients_scheduling` | Patients, sequences, practitioners, rooms, appointment types, appointments, their indexes, foreign keys and CHECK constraints |
 | `20261206093608_phase3_communications` | `whatsapp_config` (with `CHECK (id = 1)`), `message_templates`, `messages`, `notifications` |
+| `20261206102711_phase4_ai_receptionist` | AI receptionist configuration, conversations and turns |
+| `20270101100000_phase5_followups_marketing_telephony` | Follow-up rules and tasks, campaigns, call log, telephony configuration |
+| `20270101180000_phase6_finance` | Treatments, invoices, invoice lines, payments, expenses, cash closings, with CHECK constraints |
 
 Commands:
 

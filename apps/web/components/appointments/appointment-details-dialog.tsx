@@ -14,7 +14,7 @@ import {
   Textarea,
 } from '@dentclinic/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Ban, CalendarCheck, CheckCircle2, DoorOpen, FileUser, MessageCircle, Pencil, Play, Undo2, UserX } from 'lucide-react';
+import { Ban, CalendarCheck, CheckCircle2, DoorOpen, FileUser, MessageCircle, Pencil, Play, Receipt, Undo2, UserX } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -174,6 +174,13 @@ export function AppointmentDetailsDialog({ appointment, onClose, onEdit }: Props
               {canWhatsapp && (
                 <Button size="sm" variant="ghost" onClick={() => setWhatsappOpen(true)}>
                   <MessageCircle /> {t('communications.sendWhatsapp')}
+                </Button>
+              )}
+              {a.status === 'COMPLETED' && can(me, 'finance.invoice') && (
+                <Button size="sm" variant="outline" asChild>
+                  <Link href={`/invoices/new?appointmentId=${a.id}`}>
+                    <Receipt /> {t('invoices.createFromAppointment')}
+                  </Link>
                 </Button>
               )}
               {can(me, 'patients.view') && (

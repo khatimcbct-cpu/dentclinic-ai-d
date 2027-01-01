@@ -16,6 +16,8 @@ import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 import { FollowUpsModule } from './modules/followups/followups.module.js';
 import { MarketingModule } from './modules/marketing/marketing.module.js';
 import { TelephonyModule } from './modules/telephony/telephony.module.js';
+import { FinanceModule } from './modules/finance/finance.module.js';
+import { ReportsModule } from './modules/reports/reports.module.js';
 import { PatientsModule } from './modules/patients/patients.module.js';
 import { PractitionersModule } from './modules/practitioners/practitioners.module.js';
 import { ResourcesModule } from './modules/resources/resources.module.js';
@@ -56,6 +58,8 @@ export class AppModule {
         FollowUpsModule,
         MarketingModule,
         TelephonyModule,
+        FinanceModule,
+        ReportsModule,
         DashboardModule,
         SystemModule,
       ],

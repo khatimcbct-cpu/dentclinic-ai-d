@@ -6,13 +6,14 @@ Each clinic runs **its own installation** (web front-end + API + MySQL database)
 hosting or a VPS. Patient data stays in the clinic's database. A future central licence server
 (Phase 7) will never receive patient data.
 
-> **Status: Phase 5 (telephony, marketing, follow-ups) complete.** Phase 1 delivered authentication, users, roles
+> **Status: Phase 6 (finance, analytics, reports) complete.** Phase 1 delivered authentication, users, roles
 > and permissions, clinic settings, branches, audit log, first-run setup and dashboard. Phase 2 added the
 > patient CRM, practitioners, rooms, appointment types and the appointment calendar. Phase 3 added WhatsApp
 > messaging, automatic appointment messages, the communication history and notifications. Phase 4 adds the AI
 > receptionist (OpenAI) on WhatsApp, with voice-note transcription, scheduling tools and a test console. Phase 5
 > adds team tasks, automatic follow-ups, consent-based WhatsApp campaigns and the call log with IP PBX integration.
-> Finance, analytics and reports come next (see `CHANGELOG.md`).
+> Phase 6 adds invoicing, payments, expenses, the daily cash register, analytics and CSV/PDF reports. Licensing,
+> installers and updates come next (see `CHANGELOG.md`).
 
 ## Features (Phase 1)
 
@@ -64,6 +65,15 @@ hosting or a VPS. Patient data stays in the clinic's database. A future central 
 - Call log (`/calls`): manual entries, daily figures, call-back tasks for missed calls; IP PBX events (Asterisk, FreePBX, 3CX…) signed with an encrypted secret, idempotent, no audio received ([TELEPHONY.md](documentation/TELEPHONY.md))
 - Dashboard figures for tasks, calls and campaigns
 
+## Features (Phase 6)
+
+- Price list (`/settings/treatments`) and invoices (`/invoices`): drafts, issue with gap-free numbers `F2027-00001`, line and overall discounts, exact decimal amounts in DZD, cancellation with a reason, printable A4 invoice with the clinic's NIF/NIS/RC/AI (browser PDF)
+- Payments: full or partial, cash, CIB, Edahabia, CCP, bank transfer, cheque; receipts `R2027-00001`; over-payment and double payment refused; voiding with a reason. No online payment processing
+- Expenses (`/expenses`) by category, and the daily cash register (`/cash`): totals by method, expected vs counted cash, closing that locks the day, reopening by a manager
+- Reports (`/reports`): appointments and no-show rate, new and returning patients, practitioner performance, revenue, expenses, outstanding with aging, campaigns, calls and AI receptionist; day or month grouping, branch filter, CSV export (Excel-ready in FR/AR/EN) and print/PDF
+- Dashboard: collected today and this month, outstanding, top practitioners; patient file billing card; “Invoice” button on completed appointments
+- Finance permissions per role: receptionists invoice and take payments but do not see reports or expenses; every financial change is audited
+
 ## Stack
 
 | Layer | Technology |
@@ -89,7 +99,8 @@ Open http://localhost:3000/setup and enter the setup token, which is printed in 
 
 ```
 apps/api              NestJS API (modules: auth, setup, users, roles, settings, branches, audit, dashboard, reference, health,
-                      patients, practitioners, resources (rooms, appointment types), appointments)
+                      patients, practitioners, resources (rooms, appointment types), appointments, communications, ai,
+                      followups, campaigns, calls, finance, reports)
 apps/web              Next.js front-end
 apps/license-server   Placeholder (Phase 7)
 packages/database     Prisma schema, migrations, client, reference-data sync

@@ -93,6 +93,21 @@ console (staff test) ───────────────────�
 - Failures are never hidden: a provider error, an unsent reply or an untranscribable voice note hands the
   conversation to staff with the reason, and notifies them.
 
+### Finance and reports (Phase 6)
+
+- Money is handled as integer centimes in the API and the web (`@dentclinic/shared` `money.ts`), stored as
+  `DECIMAL(12,2)` and converted at the database boundary only. No floating-point arithmetic on amounts.
+- Invoice and receipt numbers come from the `sequences` table (`INSERT … ON DUPLICATE KEY UPDATE value = value + 1`)
+  inside the issuing transaction: a rolled-back issue does not consume a number, so numbers have no gaps.
+- Payments and cancellations lock the invoice row (`SELECT … FOR UPDATE`) and re-check the balance, so two
+  simultaneous payments cannot exceed the total. `invoices.paid_amount` is updated in the same transaction.
+- A closed cash day (`cash_closings`) is checked in the same transactions as cash payments, voids and cash expenses.
+- `ReportsModule` computes every figure from the database on request (no stored aggregates). The dashboard reuses it.
+  Sections are filtered by permission on the server; CSV exports reuse the same computations and the translations
+  package for headers.
+- PDFs are produced by the browser from print pages (`/print/...`), not by the server, so that Arabic text is shaped
+  correctly without bundling fonts or a headless browser on shared hosting.
+
 ## Web (Next.js)
 
 - `(auth)` route group: `/login`, `/setup`, `/change-password`. `(app)` group: authenticated pages inside `AppShell`.
@@ -120,8 +135,8 @@ console (staff test) ───────────────────�
 | 2 ✅ | Patient CRM, practitioners, branches, rooms, appointment types, appointment calendar |
 | 3 ✅ | WhatsApp, notifications, communication history |
 | 4 ✅ | AI receptionist, AI provider integration, voice processing, scheduling tools (FR/AR/Darija) |
-| 5 | Telephony, marketing, follow-up automation |
-| 6 | Financial management (billing, payments: cash/CIB/EDAHABIA/CCP/transfer), analytics, reports |
+| 5 ✅ | Telephony, marketing, follow-up automation |
+| 6 ✅ | Financial management (billing, payments: cash/CIB/EDAHABIA/CCP/transfer), analytics, reports |
 | 7 | Licensing, installation packages, update mechanism, security testing, production deployment |
 
 Clinical records (dental chart, treatments, documents) are not assigned to a phase yet.

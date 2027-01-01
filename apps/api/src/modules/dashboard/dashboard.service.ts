@@ -10,6 +10,8 @@ import { AuditAction } from '../audit/audit.service.js';
 import { SessionService } from '../auth/session.service.js';
 import { BranchesService } from '../branches/branches.service.js';
 import { appointmentInclude, toAppointmentDto } from '../appointments/appointments.service.js';
+import { ReportsService } from '../reports/reports.service.js';
+import { branchWhere, cents, dbDate } from '../finance/finance.util.js';
 
 type Query = z.output<typeof dashboardQuerySchema>;
 const MAX_RANGE_DAYS = 366;
@@ -26,8 +28,8 @@ const MODULES: DashboardModuleStatus[] = [
   { module: 'followUps', available: true, phase: 5 },
   { module: 'telephony', available: true, phase: 5 },
   { module: 'marketing', available: true, phase: 5 },
-  { module: 'finance', available: false, phase: 6 },
-  { module: 'analytics', available: false, phase: 6 },
+  { module: 'finance', available: true, phase: 6 },
+  { module: 'analytics', available: true, phase: 6 },
 ];
 
 @Injectable()
@@ -36,6 +38,7 @@ export class DashboardService {
     private readonly prisma: PrismaService,
     private readonly sessions: SessionService,
     private readonly branches: BranchesService,
+    private readonly reports: ReportsService,
   ) {}
 
   async summary(auth: AuthContext, q: Query): Promise<DashboardSummary> {
@@ -231,6 +234,43 @@ export class DashboardService {
       marketing = { campaigns, sent: by('SENT') + by('DELIVERED') + by('READ'), delivered: by('DELIVERED') + by('READ'), read: by('READ'), optOuts };
     }
 
+    let finance: DashboardSummary['finance'] = null;
+    if (auth.isSuperAdmin || auth.permissions.has('reports.finance')) {
+      const scope = branchWhere(auth, q.branchId);
+      const today = localIsoDate(new Date(), tz);
+      const monthStart = startOfLocalDay(`${today.slice(0, 7)}-01`, tz);
+      const paidSum = async (gte: Date, lt: Date) =>
+        cents((await this.prisma.payment.aggregate({ where: { ...scope, voidedAt: null, paidAt: { gte, lt } }, _sum: { amount: true } }))._sum.amount);
+      const [collectedToday, collectedMonth, collected, invoiced, expenses, outstanding] = await Promise.all([
+        paidSum(startOfLocalDay(today, tz), endOfLocalDayExclusive(today, tz)),
+        paidSum(monthStart, endOfLocalDayExclusive(today, tz)),
+        paidSum(from, to),
+        this.prisma.invoice.aggregate({ where: { ...scope, status: 'ISSUED', issueDate: { gte: dbDate(q.from), lte: dbDate(q.to) } }, _sum: { total: true } }),
+        this.prisma.expense.aggregate({ where: { ...scope, deletedAt: null, expenseDate: { gte: dbDate(q.from), lte: dbDate(q.to) } }, _sum: { amount: true } }),
+        this.prisma.invoice.aggregate({
+          where: { ...scope, status: 'ISSUED', paidAmount: { lt: this.prisma.invoice.fields.total } },
+          _sum: { total: true, paidAmount: true },
+          _count: { _all: true },
+        }),
+      ]);
+      finance = {
+        collectedToday,
+        collectedMonth,
+        collected,
+        invoiced: cents(invoiced._sum.total),
+        expenses: cents(expenses._sum.amount),
+        outstanding: cents(outstanding._sum.total) - cents(outstanding._sum.paidAmount),
+        outstandingInvoices: outstanding._count._all,
+      };
+    }
+
+    let doctors: DashboardSummary['doctors'] = null;
+    if (auth.isSuperAdmin || auth.permissions.has('reports.activity')) {
+      const range = await this.reports.range(auth, { from: q.from, to: q.to, branchId: q.branchId, granularity: 'day' });
+      const rows = await this.reports.doctors(auth, range, auth.isSuperAdmin || auth.permissions.has('reports.finance'));
+      doctors = rows.slice(0, 5).map((d) => ({ practitionerId: d.practitionerId, name: d.name, completed: d.completed, noShows: d.noShows, collected: d.collected }));
+    }
+
     return {
       patients,
       appointments,
@@ -239,6 +279,8 @@ export class DashboardService {
       followUps,
       calls,
       marketing,
+      finance,
+      doctors,
       range: { from: q.from, to: q.to, branchId: q.branchId ?? null },
       system: { activeUsers, inactiveUsers, branches, activeSessions, logins, failedLogins },
       loginActivity: [...perDay.values()],

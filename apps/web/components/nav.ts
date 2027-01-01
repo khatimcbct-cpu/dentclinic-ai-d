@@ -21,6 +21,10 @@ import {
   UsersRound,
   LayoutDashboard,
   Wallet,
+  Receipt,
+  Banknote,
+  HandCoins,
+  Tags,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -29,6 +33,8 @@ export interface NavItem {
   label: MessageKey;
   icon: LucideIcon;
   permission: PermissionKey;
+  /** Shown when the user holds `permission` or any of these. */
+  anyOf?: PermissionKey[];
 }
 
 export const MAIN_NAV: NavItem[] = [{ href: '/dashboard', label: 'nav.dashboard', icon: LayoutDashboard, permission: 'dashboard.view' }];
@@ -45,6 +51,14 @@ export const CLINIC_NAV: NavItem[] = [
   { href: '/appointment-types', label: 'nav.appointmentTypes', icon: ClipboardList, permission: 'appointments.view' },
 ];
 
+export const FINANCE_NAV: NavItem[] = [
+  { href: '/invoices', label: 'nav.invoices', icon: Receipt, permission: 'finance.view' },
+  { href: '/payments', label: 'nav.payments', icon: HandCoins, permission: 'finance.view' },
+  { href: '/cash', label: 'nav.cash', icon: Banknote, permission: 'finance.cash' },
+  { href: '/expenses', label: 'nav.expenses', icon: Wallet, permission: 'finance.expenses' },
+  { href: '/reports', label: 'nav.reports', icon: BarChart3, permission: 'reports.activity', anyOf: ['reports.finance', 'marketing.view'] },
+];
+
 export const ADMIN_NAV: NavItem[] = [
   { href: '/users', label: 'nav.users', icon: Users, permission: 'users.view' },
   { href: '/roles', label: 'nav.roles', icon: ShieldCheck, permission: 'roles.view' },
@@ -53,6 +67,7 @@ export const ADMIN_NAV: NavItem[] = [
   { href: '/settings/whatsapp', label: 'nav.whatsapp', icon: MessageCircle, permission: 'communications.configure' },
   { href: '/settings/ai', label: 'nav.aiSettings', icon: Sparkles, permission: 'ai.configure' },
   { href: '/settings/telephony', label: 'nav.telephony', icon: Phone, permission: 'calls.configure' },
+  { href: '/settings/treatments', label: 'nav.treatments', icon: Tags, permission: 'finance.configure' },
   { href: '/audit', label: 'nav.audit', icon: ScrollText, permission: 'audit.view' },
 ];
 
@@ -65,10 +80,11 @@ export const MODULE_ICONS: Partial<Record<MessageKey, LucideIcon>> = {
   'modules.followUps': ListTodo,
   'modules.telephony': PhoneCall,
   'modules.marketing': Megaphone,
+  'modules.finance': Wallet,
+  'modules.analytics': BarChart3,
 };
 
 /** Roadmap modules: shown as non-interactive items so users know what is coming. */
-export const UPCOMING: { label: MessageKey; icon: LucideIcon; phase: number }[] = [
-  { label: 'modules.finance', icon: Wallet, phase: 6 },
-  { label: 'modules.analytics', icon: BarChart3, phase: 6 },
-];
+export const UPCOMING: { label: MessageKey; icon: LucideIcon; phase: number }[] = [];
+
+export const navVisible = (item: NavItem, has: (p: PermissionKey) => boolean): boolean => has(item.permission) || (item.anyOf ?? []).some(has);

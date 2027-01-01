@@ -4,6 +4,48 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## [Unreleased]
 
+## [0.6.0] — 2027-01-01 — Phase 6: finance, analytics and reports
+
+### Added
+- **Price list** (`/settings/treatments`, `finance.configure`): code, name, category, price; soft delete.
+- **Invoices** (`/invoices`, `finance.view`, `finance.invoice`):
+  - drafts that can be edited or deleted; lines from the price list or free text; line and overall discounts;
+  - totals computed by the server in integer centimes and stored as `DECIMAL(12,2)`;
+  - issuing assigns a gap-free number `F<year>-NNNNN` in the same transaction; an issued invoice no longer changes;
+  - cancellation with a reason (`finance.void`), only once its payments are voided;
+  - created from the patient file or from a completed appointment;
+  - printable A4 invoice with the clinic's legal identifiers (browser “Save as PDF”, Arabic supported).
+- **Payments** (`finance.payment`): full or partial; cash, CIB, Edahabia, CCP, bank transfer, cheque, other;
+  receipts `R<year>-NNNNN`; the invoice row is locked, so over-payment and simultaneous double payments are refused;
+  voiding with a reason (`finance.void`). `/payments` lists them with totals.
+- **Expenses** (`/expenses`, `finance.expenses`): ten categories, supplier, method, reference; soft delete with a reason.
+- **Cash register** (`/cash`, `finance.cash`): the day's movements and totals by method, expected vs counted cash,
+  closing that locks the day's cash operations, reopening by a manager (`finance.void`), closing history.
+- **Reports** (`/reports`, `reports.activity`, `reports.finance`, `reports.export`):
+  - appointments (booked, completed, cancelled, no-shows, no-show rate, by source), new / first-visit / returning patients;
+  - practitioner performance (visits, no-shows, patients, invoiced and collected);
+  - finance: invoiced, collected, expenses, net, discounts, by method, by category, outstanding with aging;
+  - marketing (campaign delivery and bookings within 30 days), calls (missed rate, median call-back time), AI receptionist;
+  - day or month grouping, up to 366 days, branch filter, charts;
+  - CSV exports (UTF-8 BOM; `;` and decimal comma in FR/AR), protected against formula injection and audited;
+  - print/PDF view of the whole report.
+- **Dashboard**: collected today, this month and in the period, outstanding, top practitioners (each by permission).
+- Patient file billing card; “Invoice” action on completed appointments.
+- Permissions `finance.view`, `finance.invoice`, `finance.payment`, `finance.void`, `finance.cash`,
+  `finance.expenses`, `finance.configure`, `reports.activity`, `reports.finance`, `reports.export`, granted to the
+  system roles on upgrade (receptionists: invoices, payments and cash register only).
+- Audit actions for every financial change and export.
+
+### Database
+- Migration `20270101180000_phase6_finance`: `treatments`, `invoices`, `invoice_lines`, `payments`, `expenses`,
+  `cash_closings`, with CHECK constraints on amounts.
+
+### Notes
+- No online payment integration: CIB/Edahabia card payments are recorded at the desk. An online provider can only be
+  added later through an authorised Algerian payment provider.
+- No credit notes yet: an issued invoice is corrected by cancelling it (after voiding its payments) and issuing a new one.
+- Calls, campaigns and AI reports are clinic-wide (no branch dimension).
+
 ## [0.5.0] — 2027-01-01 — Phase 5: telephony, marketing and follow-up automation
 
 ### Added

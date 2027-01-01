@@ -58,6 +58,21 @@ export interface DashboardSummary {
   calls: { inbound: number; outbound: number; missed: number; awaitingCallback: number } | null;
   /** null when the user lacks `marketing.view`. Campaign messages sent in the period. */
   marketing: { campaigns: number; sent: number; delivered: number; read: number; optOuts: number } | null;
+  /**
+   * null when the user lacks `reports.finance`. Amounts in centimes, scoped to the user's branches
+   * (or the selected one). `outstanding` is as of now; the other figures cover the period.
+   */
+  finance: {
+    collectedToday: number;
+    collectedMonth: number;
+    collected: number;
+    invoiced: number;
+    expenses: number;
+    outstanding: number;
+    outstandingInvoices: number;
+  } | null;
+  /** null when the user lacks `reports.activity`. Best practitioners of the period by completed visits. */
+  doctors: { practitionerId: string; name: string; completed: number; noShows: number; collected: number | null }[] | null;
   setupChecklist: { key: string; done: boolean }[];
   modules: DashboardModuleStatus[];
 }

@@ -119,3 +119,60 @@ html[lang='ar'] {
     font-variant-numeric: tabular-nums;
   }
 }
+
+/* Printable documents (invoices, reports): the browser's print dialog produces the PDF. */
+@page {
+  size: A4;
+  margin: 14mm 12mm;
+}
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #111 !important;
+  }
+  .print-root {
+    min-height: 0;
+  }
+  .print-avoid-break {
+    break-inside: avoid;
+  }
+}
+
+/* Printed documents are always light, whatever the screen theme. */
+.dark .print-root {
+  --background: #ffffff;
+  --foreground: #0b1b33;
+  --card: #ffffff;
+  --card-foreground: #0b1b33;
+  --popover: #ffffff;
+  --popover-foreground: #0b1b33;
+  --primary: #14335f;
+  --primary-foreground: #ffffff;
+  --secondary: #eef2f8;
+  --secondary-foreground: #14335f;
+  --muted: #f3f5f9;
+  --muted-foreground: #5a6a80;
+  --accent: #c9a24a;
+  --accent-foreground: #1f1705;
+  --accent-strong: #7d5f17;
+  --destructive: #c0352b;
+  --destructive-foreground: #ffffff;
+  --success: #1d7d46;
+  --warning: #9a5b00;
+  --border: #e2e7ef;
+  --input: #d3dae5;
+  --ring: #14335f;
+  --sidebar: #0f2747;
+  --sidebar-foreground: #c9d5e6;
+  --sidebar-muted: #8ea2bf;
+  --sidebar-active: #1a3a69;
+  /* Chart series steps (validated: lightness band, chroma, CVD separation, contrast). */
+  --chart-1: #2f62b0;
+  --chart-2: #b0841f;
+  --font-stack: 'Inter Variable', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
+  color-scheme: light;
+}

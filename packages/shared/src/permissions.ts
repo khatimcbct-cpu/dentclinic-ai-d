@@ -99,6 +99,19 @@ export const PERMISSION_DEFINITIONS = define([
   { key: 'calls.view', module: 'calls', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'BRANCH_MANAGER'] },
   { key: 'calls.log', module: 'calls', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'BRANCH_MANAGER'] },
   { key: 'calls.configure', module: 'calls', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
+  // Finance (Phase 6). A receptionist can bill and take payments but does not see expenses,
+  // cash-closing history or financial reports.
+  { key: 'finance.view', module: 'finance', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'ACCOUNTANT', 'BRANCH_MANAGER'] },
+  { key: 'finance.invoice', module: 'finance', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'ACCOUNTANT', 'BRANCH_MANAGER'] },
+  { key: 'finance.payment', module: 'finance', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'ACCOUNTANT', 'BRANCH_MANAGER'] },
+  { key: 'finance.void', module: 'finance', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'ACCOUNTANT'] },
+  { key: 'finance.cash', module: 'finance', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'RECEPTIONIST', 'ACCOUNTANT', 'BRANCH_MANAGER'] },
+  { key: 'finance.expenses', module: 'finance', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER'] },
+  { key: 'finance.configure', module: 'finance', sensitive: false, defaultRoles: ['CLINIC_ADMIN', 'ACCOUNTANT'] },
+  // Reports and analytics (aggregated figures)
+  { key: 'reports.activity', module: 'reports', sensitive: false, defaultRoles: ['CLINIC_ADMIN', 'BRANCH_MANAGER'] },
+  { key: 'reports.finance', module: 'reports', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER'] },
+  { key: 'reports.export', module: 'reports', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER'] },
   // Audit
   { key: 'audit.view', module: 'audit', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
 ]);
