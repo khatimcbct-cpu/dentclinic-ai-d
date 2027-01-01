@@ -1,17 +1,17 @@
 'use client';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { aiSettingsSchema, type AiSettingsDto, type AiTestResultDto } from '@dentclinic/shared';
+import { AI_PROVIDER_PRESETS, AI_PROVIDERS, aiSettingsSchema, type AiModelsDto, type AiProvider, type AiSettingsDto, type AiTestResultDto } from '@dentclinic/shared';
 import { Alert, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, FormField, Input, Skeleton, Textarea } from '@dentclinic/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, Plug, ShieldCheck } from 'lucide-react';
+import { Bot, ExternalLink, ListRestart, Plug, ShieldCheck, Zap } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import type { z } from 'zod';
 import { PageHeader } from '@/components/page-header';
 import { RequirePermission } from '@/components/require-permission';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { applyServerErrors, errorMessage, fieldError } from '@/lib/forms';
 import { useI18n } from '@/lib/i18n';
@@ -23,6 +23,8 @@ const settingsKey = ['ai', 'settings'];
 function toForm(s: AiSettingsDto): SettingsInput {
   return {
     enabled: s.enabled,
+    provider: s.provider,
+    baseUrl: s.baseUrl ?? '',
     apiKey: '',
     model: s.model ?? '',
     transcriptionModel: s.transcriptionModel ?? '',
@@ -136,6 +138,36 @@ function SettingsForm({ settings }: { settings: AiSettingsDto }) {
     onError: (e) => applyServerErrors(e, form.setError),
   });
   const transcribe = form.watch('transcribeVoiceNotes');
+  const provider = (form.watch('provider') ?? 'openai') as AiProvider;
+  const preset = AI_PROVIDER_PRESETS[provider];
+  const [models, setModels] = useState<string[]>([]);
+  /** The stored key only belongs to the stored provider. */
+  const keyStored = settings.hasApiKey && provider === settings.provider;
+
+  const pickProvider = (p: AiProvider) => {
+    if (p === provider) return;
+    const next = AI_PROVIDER_PRESETS[p];
+    form.setValue('provider', p, { shouldDirty: true });
+    form.setValue('model', next.model ?? '', { shouldDirty: true });
+    form.setValue('transcriptionModel', next.transcriptionModel ?? '', { shouldDirty: true });
+    if (!next.transcription) form.setValue('transcribeVoiceNotes', false, { shouldDirty: true });
+    form.setValue('apiKey', '');
+    form.clearErrors();
+    setModels([]);
+  };
+
+  const loadModels = useMutation({
+    mutationFn: () =>
+      api<AiModelsDto>('/ai/settings/models', {
+        method: 'POST',
+        body: { provider, baseUrl: form.getValues('baseUrl') || null, apiKey: form.getValues('apiKey') || undefined },
+      }),
+    onSuccess: (r) => {
+      setModels(r.models);
+      toast.success(t('aiSettings.modelsLoaded', { count: r.models.length }));
+    },
+    onError: (e) => toast.error(errorMessage(i18n, e), { description: e instanceof ApiError && e.code === 'errors.aiProviderError' ? e.message : undefined }),
+  });
 
   return (
     <form method="post" noValidate className="grid gap-6" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
@@ -146,15 +178,59 @@ function SettingsForm({ settings }: { settings: AiSettingsDto }) {
           <CardDescription>{t('aiSettings.providerHint')}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
-          <FormField label={t('aiSettings.apiKey')} hint={settings.hasApiKey ? t('aiSettings.keyStored') : t('aiSettings.apiKeyHint')} error={err(errors.apiKey?.message)} className="sm:col-span-2">
-            <Input type="password" dir="ltr" autoComplete="new-password" placeholder={settings.hasApiKey ? '••••••••' : 'sk-…'} {...form.register('apiKey')} />
+          <fieldset className="grid gap-2 sm:col-span-2 sm:grid-cols-2 lg:grid-cols-3">
+            <legend className="sr-only">{t('aiSettings.provider')}</legend>
+            {AI_PROVIDERS.map((p) => (
+              <label
+                key={p}
+                className={`flex cursor-pointer flex-col gap-1 rounded-md border p-3 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${p === provider ? 'border-primary bg-primary/5' : 'hover:bg-muted'}`}
+              >
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
+                  <input type="radio" name="ai-provider" value={p} checked={p === provider} onChange={() => pickProvider(p)} className="accent-[hsl(var(--primary))]" />
+                  {t(`aiProviders.${p}.name`)}
+                  {AI_PROVIDER_PRESETS[p].free && <Badge variant="success">{t('aiSettings.free')}</Badge>}
+                  {p === 'groq' && <Zap className="size-4 text-primary" aria-label={t('aiSettings.fastest')} />}
+                </span>
+                <span className="text-xs text-muted-foreground">{t(`aiProviders.${p}.hint`)}</span>
+              </label>
+            ))}
+          </fieldset>
+          {preset.keyUrl && (
+            <Alert variant="info" className="sm:col-span-2">
+              <span>{t('aiSettings.getKeySteps', { provider: t(`aiProviders.${provider}.name`) })} </span>
+              <a href={preset.keyUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium underline" dir="ltr">
+                {new URL(preset.keyUrl).host} <ExternalLink className="size-3" aria-hidden />
+              </a>
+            </Alert>
+          )}
+          {provider === 'custom' && (
+            <FormField label={t('aiSettings.baseUrl')} hint={t('aiSettings.baseUrlHint')} error={err(errors.baseUrl?.message)} className="sm:col-span-2">
+              <Input dir="ltr" autoComplete="off" placeholder="http://127.0.0.1:11434/v1" {...form.register('baseUrl')} />
+            </FormField>
+          )}
+          <FormField
+            label={t('aiSettings.apiKey')}
+            hint={keyStored ? t('aiSettings.keyStored') : settings.hasApiKey ? t('aiSettings.newProviderKey') : t('aiSettings.apiKeyHint')}
+            error={err(errors.apiKey?.message)}
+            className="sm:col-span-2"
+          >
+            <Input type="password" dir="ltr" autoComplete="new-password" placeholder={keyStored ? '••••••••' : t('aiSettings.apiKeyPlaceholder')} {...form.register('apiKey')} />
           </FormField>
           <FormField label={t('aiSettings.model')} hint={t('aiSettings.modelHint')} error={err(errors.model?.message)}>
-            <Input dir="ltr" autoComplete="off" placeholder="gpt-4.1-mini" {...form.register('model')} />
+            <Input dir="ltr" autoComplete="off" list="ai-models" placeholder={preset.model ?? ''} {...form.register('model')} />
           </FormField>
-          <FormField label={t('aiSettings.transcriptionModel')} hint={t('aiSettings.transcriptionModelHint')} optionalLabel={t('common.optional')} error={err(errors.transcriptionModel?.message)}>
-            <Input dir="ltr" autoComplete="off" placeholder="whisper-1" {...form.register('transcriptionModel')} />
+          <FormField label={t('aiSettings.transcriptionModel')} hint={preset.transcription ? t('aiSettings.transcriptionModelHint') : t('aiSettings.noTranscription')} optionalLabel={t('common.optional')} error={err(errors.transcriptionModel?.message)}>
+            <Input dir="ltr" autoComplete="off" list="ai-models" placeholder={preset.transcriptionModel ?? ''} disabled={!preset.transcription} {...form.register('transcriptionModel')} />
           </FormField>
+          <datalist id="ai-models">
+            {models.map((m) => <option key={m} value={m} />)}
+          </datalist>
+          <div className="sm:col-span-2">
+            <Button type="button" variant="outline" size="sm" loading={loadModels.isPending} onClick={() => loadModels.mutate()}>
+              <ListRestart /> {t('aiSettings.loadModels')}
+            </Button>
+            <p className="mt-1 text-xs text-muted-foreground">{t('aiSettings.loadModelsHint')}</p>
+          </div>
         </CardContent>
       </Card>
 
@@ -180,7 +256,7 @@ function SettingsForm({ settings }: { settings: AiSettingsDto }) {
         </CardHeader>
         <CardContent className="grid gap-3">
           <Toggle label={t('aiSettings.whatsappAutoReply')} hint={settings.whatsappEnabled ? t('aiSettings.whatsappAutoReplyHint') : t('aiSettings.whatsappDisabledHint')} {...form.register('whatsappAutoReply')} />
-          <Toggle label={t('aiSettings.transcribeVoiceNotes')} hint={t('aiSettings.transcribeVoiceNotesHint')} {...form.register('transcribeVoiceNotes')} />
+          <Toggle label={t('aiSettings.transcribeVoiceNotes')} hint={preset.transcription ? t('aiSettings.transcribeVoiceNotesHint') : t('aiSettings.noTranscription')} disabled={!preset.transcription} {...form.register('transcribeVoiceNotes')} />
           {transcribe && errors.transcriptionModel && <p className="ms-6 text-xs text-destructive">{err(errors.transcriptionModel.message)}</p>}
           <Toggle label={t('aiSettings.allowBooking')} hint={t('aiSettings.allowBookingHint')} {...form.register('allowBooking')} />
           <Toggle label={t('aiSettings.allowCancellation')} hint={t('aiSettings.allowCancellationHint')} {...form.register('allowCancellation')} />

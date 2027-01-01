@@ -132,7 +132,7 @@ export class AiConversationsService {
     if (!file?.buffer?.length || !AUDIO_TYPES.test(file.mimetype) || file.size > this.maxAudioBytes) {
       throw new AppError(HttpStatus.BAD_REQUEST, ERROR_CODES.audioInvalid, 'Unsupported or too large audio file');
     }
-    const result = await this.client.transcribe(ai.apiKey, { model: ai.config.transcriptionModel, audio: file.buffer, mimeType: file.mimetype, filename: `recording.${extensionFor(file.mimetype)}` });
+    const result = await this.client.transcribe(ai.endpoint, ai.apiKey, { model: ai.config.transcriptionModel, audio: file.buffer, mimeType: file.mimetype, filename: `recording.${extensionFor(file.mimetype)}` });
     if (!result.ok) throw new AppError(HttpStatus.BAD_GATEWAY, ERROR_CODES.aiProviderError, result.message);
     await this.audit.log({ action: AuditAction.aiTranscribed, actorId: auth.user.id, entityType: 'ai_config', meta, metadata: { channel: 'CONSOLE', bytes: file.size } });
     return { text: result.text };

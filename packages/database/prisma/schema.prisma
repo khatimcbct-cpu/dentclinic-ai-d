@@ -699,7 +699,11 @@ model Notification {
 model AiConfig {
   id                        Int       @id @default(1)
   enabled                   Boolean   @default(false)
-  /// OpenAI API key, encrypted with APP_ENCRYPTION_KEY.
+  /// groq, gemini, openrouter, openai or custom (OpenAI-compatible API).
+  provider                  String    @default("openai") @db.VarChar(20)
+  /// API address of the custom provider (the others use their preset).
+  baseUrl                   String?   @map("base_url") @db.VarChar(255)
+  /// Provider API key, encrypted with APP_ENCRYPTION_KEY.
   apiKeyEnc                 String?   @map("api_key_enc") @db.Text
   model                     String?   @db.VarChar(100)
   transcriptionModel        String?   @map("transcription_model") @db.VarChar(100)

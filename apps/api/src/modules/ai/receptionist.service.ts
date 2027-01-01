@@ -24,7 +24,8 @@ import { systemPrompt, toolDefinitions } from './receptionist.prompt.js';
 
 const TZ = DEFAULT_TIMEZONE;
 const MAX_TOOL_ROUNDS = 5;
-const HISTORY_LIMIT = 40;
+/** Recent messages sent with each request: enough context, fewer tokens, faster answers. */
+const HISTORY_LIMIT = 24;
 const SEARCH_DAYS = 14;
 const LEAD_MINUTES = 60;
 const WEEKDAY_NAMES = { sat: 'Saturday', sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday' } as const;
@@ -126,7 +127,7 @@ export class ReceptionistService {
 
     for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
       // Last round: no tools, so the model must produce a reply.
-      const result = await this.client.chat(ai.apiKey, { model: ai.config.model, messages, tools: round < MAX_TOOL_ROUNDS ? tools : undefined });
+      const result = await this.client.chat(ai.endpoint, ai.apiKey, { model: ai.config.model, messages, tools: round < MAX_TOOL_ROUNDS ? tools : undefined });
       if (!result.ok) {
         this.logger.warn(`AI provider error (${result.status ?? 'network'}): ${result.message}`);
         throw new AiProviderFailure(result.message);

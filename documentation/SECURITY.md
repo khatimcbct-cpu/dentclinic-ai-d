@@ -95,7 +95,7 @@ patient data.
   acknowledges the data-processing notice (date and user recorded) and enables the receptionist. WhatsApp
   auto-reply and voice-note transcription are separate switches, also off by default.
 - **The provider acts as a data processor.** Conversation text (and voice notes, if transcription is on) is sent to
-  OpenAI or the endpoint in `OPENAI_BASE_URL`. Requests set `store: false`; the clinic should still check its account's
+  the AI provider chosen in Settings › AI receptionist (OpenAI, Groq, Google Gemini, OpenRouter or a custom OpenAI-compatible address). Free tiers may use data to improve their models: the clinic must check the provider's terms. Requests to OpenAI set `store: false`; the clinic should still check its account's
   retention settings, mention the processor in its privacy notice and ANPDP declaration, and use a project key with a
   spending limit. No central DentClinic server is involved.
 - **Pseudonymisation before every call.** `pseudonymize()` (shared package, unit-tested) replaces e-mail addresses,

@@ -52,6 +52,7 @@ export const ERROR_CODES = {
   aiDisabled: 'errors.aiDisabled',
   aiAcknowledgementRequired: 'errors.aiAcknowledgementRequired',
   aiProviderError: 'errors.aiProviderError',
+  aiBaseUrlInvalid: 'errors.aiBaseUrlInvalid',
   aiLimitReached: 'errors.aiLimitReached',
   aiConversationClosed: 'errors.aiConversationClosed',
   audioInvalid: 'errors.audioInvalid',

@@ -2,7 +2,8 @@ import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, UploadedFile,
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiConsumes, ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { aiConsoleMessageSchema, aiConsoleStartSchema, aiConversationQuerySchema, aiSettingsSchema, idSchema, type AiStatusDto } from '@dentclinic/shared';
+import { aiConsoleMessageSchema, aiConsoleStartSchema, aiConversationQuerySchema, aiSettingsSchema,
+  aiModelsQuerySchema, idSchema, type AiStatusDto } from '@dentclinic/shared';
 import type { z } from 'zod';
 import { ApiZodBody, ApiZodQuery } from '../../common/decorators/api-schema.decorators.js';
 import { CurrentAuth, ReqMeta, RequirePermissions } from '../../common/decorators/auth.decorators.js';
@@ -50,6 +51,16 @@ export class AiController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   test(@CurrentAuth() auth: AuthContext, @ReqMeta() meta: RequestMeta) {
     return this.settings.test(auth, meta);
+  }
+
+  /** POST: the key being typed travels in the body, never in a URL. */
+  @Post('settings/models')
+  @HttpCode(200)
+  @RequirePermissions('ai.configure')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @ApiZodBody(aiModelsQuerySchema)
+  models(@Body({ schema: aiModelsQuerySchema }) body: z.output<typeof aiModelsQuerySchema>) {
+    return this.settings.models(body);
   }
 
   @Get('conversations')

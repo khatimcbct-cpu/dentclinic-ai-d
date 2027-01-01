@@ -12,12 +12,86 @@ export type AiMessageRole = 'USER' | 'ASSISTANT' | 'TOOL';
 export const AI_TOOLS = ['list_services', 'find_available_slots', 'book_appointment', 'list_upcoming_appointments', 'cancel_appointment', 'transfer_to_staff'] as const;
 export type AiToolName = (typeof AI_TOOLS)[number];
 
-/** Model identifiers as published by the provider (e.g. gpt-4.1-mini). */
-const modelId = z.string().trim().regex(/^[A-Za-z0-9._:-]{1,100}$/, 'errors.invalidValue');
+/** Model identifiers as published by the provider (e.g. gpt-4.1-mini, meta-llama/llama-3.3-70b-instruct:free). */
+const modelId = z.string().trim().regex(/^[A-Za-z0-9._:/-]{1,100}$/, 'errors.invalidValue');
+
+/**
+ * AI providers with an OpenAI-compatible API. The presets only pre-fill the form: every model name
+ * can be changed, and the list of models is read from the provider with the key.
+ */
+export const AI_PROVIDERS = ['groq', 'gemini', 'openrouter', 'openai', 'custom'] as const;
+export type AiProvider = (typeof AI_PROVIDERS)[number];
+
+export interface AiProviderPreset {
+  /** null: the address is typed by the administrator (custom), or OPENAI_BASE_URL (openai). */
+  baseUrl: string | null;
+  model: string | null;
+  transcriptionModel: string | null;
+  /** Where the administrator creates a key. */
+  keyUrl: string | null;
+  /** Offers a free tier (with rate limits). */
+  free: boolean;
+  /** Supports voice-note transcription through /audio/transcriptions. */
+  transcription: boolean;
+}
+
+export const AI_PROVIDER_PRESETS: Record<AiProvider, AiProviderPreset> = {
+  groq: {
+    baseUrl: 'https://api.groq.com/openai/v1',
+    model: 'llama-3.3-70b-versatile',
+    transcriptionModel: 'whisper-large-v3-turbo',
+    keyUrl: 'https://console.groq.com/keys',
+    free: true,
+    transcription: true,
+  },
+  gemini: {
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    model: 'gemini-2.5-flash',
+    transcriptionModel: null,
+    keyUrl: 'https://aistudio.google.com/apikey',
+    free: true,
+    transcription: false,
+  },
+  openrouter: {
+    baseUrl: 'https://openrouter.ai/api/v1',
+    model: 'meta-llama/llama-3.3-70b-instruct:free',
+    transcriptionModel: null,
+    keyUrl: 'https://openrouter.ai/keys',
+    free: true,
+    transcription: false,
+  },
+  openai: {
+    baseUrl: null,
+    model: 'gpt-4.1-mini',
+    transcriptionModel: 'whisper-1',
+    keyUrl: 'https://platform.openai.com/api-keys',
+    free: false,
+    transcription: true,
+  },
+  custom: { baseUrl: null, model: null, transcriptionModel: null, keyUrl: null, free: false, transcription: true },
+};
+
+/** https only, except a model server on this machine (e.g. Ollama on http://127.0.0.1:11434/v1). */
+const aiBaseUrl = z
+  .string()
+  .trim()
+  .max(255)
+  .url('errors.invalidValue')
+  .refine((u) => {
+    try {
+      const url = new URL(u);
+      return url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname));
+    } catch {
+      return false;
+    }
+  }, 'errors.aiBaseUrlInvalid');
 const optionalModel = z.preprocess((v) => (v === '' ? null : v), modelId.nullish().transform((v) => v ?? null));
 
 export const aiSettingsSchema = z.object({
   enabled: z.boolean().default(false),
+  provider: z.enum(AI_PROVIDERS).default('openai'),
+  /** Used by the custom provider only. */
+  baseUrl: z.preprocess((v) => (v === '' ? null : v), aiBaseUrl.nullish().transform((v) => v ?? null)),
   /** Write-only. Empty or absent keeps the stored value. */
   apiKey: z.string().trim().max(500).optional(),
   model: optionalModel,
@@ -37,6 +111,8 @@ export type AiSettingsInput = z.input<typeof aiSettingsSchema>;
 
 export interface AiSettingsDto {
   enabled: boolean;
+  provider: AiProvider;
+  baseUrl: string | null;
   hasApiKey: boolean;
   model: string | null;
   transcriptionModel: string | null;
@@ -139,4 +215,16 @@ export function pseudonymize(text: string, names: readonly (string | null | unde
     out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'giu'), '[NOM]');
   }
   return out;
+}
+
+/** Lists the models of a provider, with the key being typed or the stored one. */
+export const aiModelsQuerySchema = z.object({
+  provider: z.enum(AI_PROVIDERS),
+  baseUrl: z.preprocess((v) => (v === '' ? null : v), aiBaseUrl.nullish().transform((v) => v ?? null)),
+  apiKey: z.string().trim().max(500).optional(),
+});
+export type AiModelsQueryInput = z.input<typeof aiModelsQuerySchema>;
+
+export interface AiModelsDto {
+  models: string[];
 }

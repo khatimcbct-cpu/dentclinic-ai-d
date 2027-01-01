@@ -74,7 +74,7 @@ export class AiWhatsappService implements OnModuleInit, OnModuleDestroy {
         await this.receptionist.handOff(conversation, `Note vocale non transcrite : ${media.message}`.slice(0, 500), null);
         return;
       }
-      const result = await this.client.transcribe(ai.apiKey, { model: ai.config.transcriptionModel, audio: media.data, mimeType: media.mimeType, filename: `voice.${extensionFor(media.mimeType)}` });
+      const result = await this.client.transcribe(ai.endpoint, ai.apiKey, { model: ai.config.transcriptionModel, audio: media.data, mimeType: media.mimeType, filename: `voice.${extensionFor(media.mimeType)}` });
       if (!result.ok || !result.text) {
         await this.receptionist.handOff(conversation, `Note vocale non transcrite : ${result.ok ? 'transcription vide' : result.message}`.slice(0, 500), null);
         return;

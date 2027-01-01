@@ -70,6 +70,8 @@ class FakeProviders {
       reply = h ? h(body as unknown as ChatBody) : text('Bonjour, comment puis-je vous aider ?');
     } else if (this.other.length) {
       reply = this.other.shift()!;
+    } else if (req.url === '/v1/models') {
+      reply = { status: 200, body: { object: 'list', data: [{ id: 'whisper-test' }, { id: 'gpt-test-mini' }, { id: 'models/gemini-test' }] } };
     } else if (req.url!.startsWith('/v1/models/')) {
       reply = { status: 200, body: { id: decodeURIComponent(req.url!.slice(11)), object: 'model' } };
     } else if (req.url === '/v1/audio/transcriptions') {
@@ -189,14 +191,62 @@ describe('AI receptionist (e2e)', () => {
       let res = await admin.post('/ai/settings/test');
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ ok: true, message: null, modelAvailable: true, transcriptionModelAvailable: true });
-      const probe = fake.requests.filter((r) => r.url.startsWith('/v1/models/'));
-      expect(probe.map((r) => r.url)).toEqual(['/v1/models/gpt-test-mini', '/v1/models/whisper-test']);
+      const probe = fake.requests.filter((r) => r.url.startsWith('/v1/models'));
+      expect(probe.map((r) => r.url)).toEqual(['/v1/models', '/v1/models']);
       expect(probe[0]!.auth).toBe(`Bearer ${API_KEY}`);
 
       fake.other.push({ status: 401, body: { error: { message: 'Incorrect API key provided', type: 'invalid_request_error' } } });
       res = await admin.post('/ai/settings/test');
       expect(res.body).toMatchObject({ ok: false, message: 'Incorrect API key provided', modelAvailable: false });
       expect((await admin.get('/ai/settings')).body.lastTest).toMatchObject({ ok: false, message: 'Incorrect API key provided' });
+    });
+  });
+
+  describe('providers', () => {
+    it('lists the models of the stored key, and of a key being typed', async () => {
+      let res = await admin.post('/ai/settings/models', { provider: 'openai' });
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ models: ['gemini-test', 'gpt-test-mini', 'whisper-test'] });
+      expect(fake.requests.at(-1)!.auth).toBe(`Bearer ${API_KEY}`);
+      // Another provider never receives the stored key.
+      res = await admin.post('/ai/settings/models', { provider: 'custom', baseUrl: `${fake.base}/v1` });
+      expect(res.status).toBe(400);
+      expect(res.body.issues[0].path).toBe('apiKey');
+      res = await admin.post('/ai/settings/models', { provider: 'custom', baseUrl: `${fake.base}/v1`, apiKey: 'typed-key' });
+      expect(res.body.models).toContain('gpt-test-mini');
+      expect(fake.requests.at(-1)!.auth).toBe('Bearer typed-key');
+      // Plain http is refused except on this machine.
+      res = await admin.post('/ai/settings/models', { provider: 'custom', baseUrl: 'http://example.com/v1', apiKey: 'k' });
+      expect(res.status).toBe(400);
+      fake.other.push({ status: 401, body: [{ error: { code: 401, message: 'API key not valid' } }] });
+      res = await admin.post('/ai/settings/models', { provider: 'openai' });
+      expect(res.status).toBe(502);
+      expect(res.body.code).toBe('errors.aiProviderError');
+    });
+
+    it('requires a new key when the provider changes, and uses standard fields for other providers', async () => {
+      let res = await admin.put('/ai/settings', { ...settings(), provider: 'custom', baseUrl: `${fake.base}/v1` });
+      expect(res.status).toBe(400);
+      expect(res.body.issues.map((i: { path: string }) => i.path)).toContain('apiKey');
+      res = await admin.put('/ai/settings', { ...settings(), provider: 'custom', apiKey: API_KEY });
+      expect(res.body.issues.map((i: { path: string }) => i.path)).toContain('baseUrl');
+      res = await admin.put('/ai/settings', { ...settings(), provider: 'custom', baseUrl: `${fake.base}/v1`, apiKey: API_KEY });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ provider: 'custom', baseUrl: `${fake.base}/v1`, lastTest: null });
+
+      const conv = (await admin.post('/ai/console', {})).body;
+      fake.chat.push(() => text('Bonjour !'));
+      res = await admin.post(`/ai/console/${conv.id}/messages`, { text: 'Bonjour' });
+      expect(res.body.reply).toBe('Bonjour !');
+      const sent = fake.chatRequests().at(-1)! as unknown as Record<string, unknown>;
+      expect(sent).toMatchObject({ model: 'gpt-test-mini', max_tokens: 400 });
+      expect(sent).not.toHaveProperty('store');
+      expect(sent).not.toHaveProperty('max_completion_tokens');
+      expect(sent).not.toHaveProperty('parallel_tool_calls');
+
+      // Back to OpenAI (same fake address through OPENAI_BASE_URL).
+      res = await admin.put('/ai/settings', { ...settings(), provider: 'openai', apiKey: API_KEY });
+      expect(res.body).toMatchObject({ provider: 'openai', baseUrl: null });
     });
   });
 

@@ -4,6 +4,24 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## [Unreleased]
 
+## [1.0.1] — 2027-01-01 — Free and fast AI providers
+
+### Added
+- **AI provider choice** in Settings › AI receptionist: Groq (free tier, fastest, voice notes), Google Gemini
+  (free tier), OpenRouter (free `:free` models), OpenAI, or any OpenAI-compatible API (e.g. Ollama on the
+  server). Choosing a provider pre-fills the recommended models and shows where to create the key.
+- **Load the model list** from the provider with the key being typed or the stored one
+  (`POST /api/v1/ai/settings/models`; the key travels in the body and is never stored by this call).
+- Database: `ai_config.provider` and `ai_config.base_url` (migration `20270101203636_ai_providers`).
+
+### Changed
+- Faster replies: answers limited to 400 tokens and the last 24 messages of the conversation sent as context.
+- Only standard fields are sent to providers other than OpenAI (`max_tokens`; no `store` or
+  `max_completion_tokens`), because some refuse unknown fields.
+- The connection test reads the model list (`GET /models`), which every provider supports.
+- Changing provider requires the new provider's key: a stored key is never sent to another provider.
+- A custom address must use https (plain http only for localhost).
+
 ## [1.0.0] — 2027-01-01 — Phase 7: licensing, updates, backups, production
 
 ### Added
