@@ -1,0 +1,50 @@
+:root { --navy: #14284b; --gold: #b8924a; --bg: #f6f7fa; --line: #dde1e8; --text: #1b2230; --muted: #667085; --red: #b42318; --green: #067647; --amber: #b54708; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); background: var(--bg); }
+.top { background: var(--navy); color: #fff; padding: 12px 20px; display: flex; gap: 10px; align-items: center; }
+.top .muted { color: #c9d1e0; }
+.who { margin-inline-start: auto; font-size: 14px; }
+.who button { margin-inline-start: 8px; }
+.tabs { display: flex; gap: 4px; padding: 8px 20px 0; background: #fff; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tabs button { border: 0; background: none; padding: 10px 14px; border-bottom: 3px solid transparent; cursor: pointer; font: inherit; color: var(--muted); white-space: nowrap; }
+.tabs button.active { color: var(--navy); border-bottom-color: var(--gold); font-weight: 600; }
+main { max-width: 1200px; margin: 0 auto; padding: 20px; }
+h1 { font-size: 22px; margin: 0 0 16px; color: var(--navy); }
+h2 { font-size: 17px; margin: 24px 0 10px; color: var(--navy); }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+.narrow { max-width: 440px; margin: 40px auto; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.stat { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.stat b { display: block; font-size: 26px; color: var(--navy); }
+label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+input, select, textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: #fff; }
+textarea { min-height: 80px; }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 14px; }
+.checks { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 6px; }
+.checks label { display: flex; gap: 6px; align-items: center; font-weight: 400; margin: 0; }
+.checks input { width: auto; }
+button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+button.primary { background: var(--navy); color: #fff; border-color: var(--navy); }
+button.danger { color: var(--red); border-color: #f4c7c3; }
+button:disabled { opacity: .6; cursor: default; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+table { width: 100%; border-collapse: collapse; background: #fff; }
+th, td { text-align: start; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 14px; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #eef1f6; }
+.badge.ok { background: #dcfae6; color: var(--green); }
+.badge.warn { background: #fef0c7; color: var(--amber); }
+.badge.bad { background: #fee4e2; color: var(--red); }
+.muted { color: var(--muted); }
+.error { color: var(--red); font-size: 13px; margin-top: 4px; }
+.alert { padding: 10px 12px; border-radius: 8px; background: #fef0c7; margin: 10px 0; }
+.alert.ok { background: #dcfae6; }
+.alert.bad { background: #fee4e2; }
+.key { font: 600 20px/1.4 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .05em; padding: 12px; background: #f2f4f7; border-radius: 8px; word-break: break-all; }
+code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; word-break: break-all; }
+.hidden { display: none !important; }
+.toast { position: fixed; bottom: 20px; inset-inline-end: 20px; background: var(--navy); color: #fff; padding: 10px 14px; border-radius: 8px; max-width: 360px; }
+.toast.bad { background: var(--red); }
+dialog { border: 1px solid var(--line); border-radius: 12px; padding: 20px; max-width: 620px; width: calc(100% - 32px); }
+dialog::backdrop { background: rgba(20, 40, 75, .35); }

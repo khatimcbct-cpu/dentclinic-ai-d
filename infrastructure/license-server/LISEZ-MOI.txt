@@ -1,0 +1,47 @@
+SERVEUR DE LICENCES — DentClinic AI DZ (réservé au fournisseur du logiciel)
+============================================================================
+
+Ce serveur gère les cliniques, les clés de licence, les installations et les mises à jour.
+Il ne reçoit JAMAIS de données patients : seulement la clé, l'identifiant d'installation,
+la version, le nom de domaine et l'état technique.
+
+Installation sur cPanel (sans terminal)
+---------------------------------------
+1. Créez un sous-domaine, par ex. licences.votre-domaine.dz, avec un certificat HTTPS (AutoSSL).
+2. « Bases de données MySQL » : créez une base et un utilisateur (tous les privilèges).
+3. Gestionnaire de fichiers : envoyez dentclinic-license-server-X.Y.Z.tar.gz dans votre dossier
+   personnel (PAS dans public_html), puis « Extract ». Renommez le dossier en « dentclinic-licences ».
+4. Modifiez dentclinic-licences/config.env : PUBLIC_URL, DB_NAME, DB_USER, DB_PASSWORD.
+5. « Setup Node.js App » → Create Application :
+     Node.js version      : 22 (ou plus récent)
+     Application mode     : Production
+     Application root     : dentclinic-licences/cpanel
+     Application URL      : licences.votre-domaine.dz
+     Application startup file : app.cjs
+   → Create, puis Start (ou Restart).
+6. Ouvrez https://licences.votre-domaine.dz : la page de création du compte administrateur
+   demande un code, qui se trouve dans dentclinic-licences/storage/setup-token.txt.
+
+Au premier démarrage, la clé de signature est créée dans storage/signing-key.pem.
+SAUVEGARDEZ ce fichier (et la base) : sans lui, les installations existantes devraient être
+reconfigurées avec une nouvelle clé publique.
+
+Préparer le paquet des cliniques
+--------------------------------
+Le tableau de bord affiche le contenu du fichier license.json (adresse du serveur et clé
+publique). Copiez-le dans le fichier license.json du paquet clinique avant de l'envoyer,
+ou donnez-le à la clinique pour qu'elle remplace le license.json de son installation.
+
+Publier une mise à jour
+-----------------------
+1. Envoyez dentclinic-X.Y.Z.tar.gz (et, conseillé, dentclinic-X.Y.Z.tar.gz.sha256) dans
+   dentclinic-licences/storage/releases/ avec le gestionnaire de fichiers.
+2. Tableau de bord → Versions → Publier. Le serveur calcule l'empreinte SHA-256, la vérifie
+   contre le fichier .sha256 s'il est présent, et signe le manifeste.
+3. Les installations voient la mise à jour lors de leur prochaine vérification (12 h au plus,
+   ou « Vérifier maintenant »).
+
+VPS
+---
+   cd dentclinic-licences && node dist/src/main.js       (PORT ou LICENSE_PORT, 4100 par défaut)
+Placez-le derrière Nginx en HTTPS (voir documentation/LICENSE_SERVER.md).

@@ -15,6 +15,7 @@ import { AppError, Errors } from '../../common/errors.js';
 import type { AuthContext, RequestMeta } from '../../common/request-context.js';
 import { PrismaService, type Tx } from '../../prisma/prisma.service.js';
 import { AuditAction, AuditService } from '../audit/audit.service.js';
+import { LicenseService } from '../license/license.service.js';
 import { PasswordService } from '../auth/password.service.js';
 import { SessionService } from '../auth/session.service.js';
 
@@ -53,6 +54,7 @@ export class UsersService {
     private readonly passwords: PasswordService,
     private readonly sessions: SessionService,
     private readonly audit: AuditService,
+    private readonly license: LicenseService,
   ) {}
 
   /** Users outside the requester's branch scope are invisible to them. */
@@ -142,6 +144,7 @@ export class UsersService {
   }
 
   async create(auth: AuthContext, input: CreateUser, meta: RequestMeta): Promise<UserDto> {
+    await this.license.assertLimit('users');
     const passwordHash = await this.passwords.hash(input.password);
     const branchIds = input.allBranches ? [] : input.branchIds;
     const user = await this.prisma.$transaction(async (tx) => {
@@ -236,6 +239,7 @@ export class UsersService {
     if (id === auth.user.id) throw Errors.conflict(ERROR_CODES.cannotModifySelf, 'You cannot deactivate yourself');
     const user = await this.prisma.$transaction(async (tx) => {
       const current = await this.findScoped(auth, id, tx);
+      if (active && !current.isActive) await this.license.assertLimit('users');
       if (this.isSuperAdminRow(current)) {
         if (!auth.isSuperAdmin) {
           throw new AppError(HttpStatus.FORBIDDEN, ERROR_CODES.superAdminOnly, 'Only a Super Administrator can modify this user');

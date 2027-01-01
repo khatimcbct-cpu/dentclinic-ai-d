@@ -20,7 +20,9 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { featureOffered, useLicenseSummary } from '@/lib/license';
 import { can, useSession } from '@/lib/session';
+import { LicenseBanner } from './license-banner';
 import { LanguageSwitcher } from './language-switcher';
 import { Logo } from './logo';
 import { NotificationsBell } from './notifications-bell';
@@ -31,7 +33,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useI18n();
   const pathname = usePathname();
   const { data: user } = useSession();
-  const visible = (items: NavItem[]) => items.filter((i) => navVisible(i, (p) => can(user, p)));
+  const license = useLicenseSummary().data;
+  const visible = (items: NavItem[]) => items.filter((i) => navVisible(i, (p) => can(user, p)) && (!i.feature || featureOffered(license, i.feature)));
   const admin = visible(ADMIN_NAV);
   const clinic = visible(CLINIC_NAV);
   const finance = visible(FINANCE_NAV);
@@ -197,6 +200,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <UserMenu />
           </div>
         </header>
+        <LicenseBanner />
         <main key={pathname} className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
           {children}
         </main>

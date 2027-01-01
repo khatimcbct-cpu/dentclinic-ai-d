@@ -31,6 +31,12 @@ export const envSchema = z
     AI_REQUEST_TIMEOUT: z.coerce.number().int().min(5).max(120).default(30),
     /** Largest voice note accepted for transcription, in megabytes. */
     AI_MAX_AUDIO_MB: z.coerce.number().int().min(1).max(25).default(10),
+    /**
+     * Licence server address and its Ed25519 public key (base64). In a release package they come
+     * from license.json (filled by the software provider). When absent, licensing is not enforced.
+     */
+    LICENSE_SERVER_URL: z.url().optional(),
+    LICENSE_PUBLIC_KEY: z.string().max(200).optional(),
   })
   .superRefine((env, ctx) => {
     if (env.APP_ENCRYPTION_KEY) {
@@ -46,6 +52,9 @@ export const envSchema = z
       if (!env.COOKIE_SECURE) {
         ctx.addIssue({ code: 'custom', path: ['COOKIE_SECURE'], message: 'must be true in production (HTTPS is required)' });
       }
+    }
+    if (!!env.LICENSE_SERVER_URL !== !!env.LICENSE_PUBLIC_KEY) {
+      ctx.addIssue({ code: 'custom', path: ['LICENSE_PUBLIC_KEY'], message: 'LICENSE_SERVER_URL and LICENSE_PUBLIC_KEY go together' });
     }
     if (env.SETUP_TOKEN && env.SETUP_TOKEN.length < 24) {
       ctx.addIssue({ code: 'custom', path: ['SETUP_TOKEN'], message: 'must be at least 24 characters' });

@@ -6,9 +6,11 @@ import { ApiZodBody, ApiZodQuery } from '../../common/decorators/api-schema.deco
 import { CurrentAuth, ReqMeta, RequirePermissions } from '../../common/decorators/auth.decorators.js';
 import type { AuthContext, RequestMeta } from '../../common/request-context.js';
 import { CampaignsService } from './campaigns.service.js';
+import { RequiresFeature } from '../../common/decorators/license.decorators.js';
 
 @ApiTags('Marketing')
 @ApiCookieAuth()
+@RequiresFeature('marketing')
 @Controller('campaigns')
 export class CampaignsController {
   constructor(private readonly campaigns: CampaignsService) {}

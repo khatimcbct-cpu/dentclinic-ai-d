@@ -37,6 +37,17 @@ enable WhatsApp.
 The OpenAI API key is not an environment variable either: it is entered in *Administration › Réceptionniste IA*
 and stored encrypted with `APP_ENCRYPTION_KEY`. It is never sent to the browser.
 
+### Licensing (Phase 7)
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `LICENSE_SERVER_URL` | with `LICENSE_PUBLIC_KEY` | — | Address of the provider's licence server. Both empty: licensing off (no trial, no limits). In a release package they come from `license.json` (`serverUrl`, `publicKey`). |
+| `LICENSE_PUBLIC_KEY` | with `LICENSE_SERVER_URL` | — | Ed25519 public key of the licence server (base64 DER, shown on its dashboard). Used to verify licence tokens and update manifests offline. Not a secret. |
+| `DENTCLINIC_DATA_ROOT` | | set by the launcher | Folder of `config.env`, `license.json`, `storage/` when the code runs from `versions/<x.y.z>/` after an in-app update. Set automatically by `cpanel/app/app.cjs` and `task.cjs`. |
+
+The licence key is not an environment variable: it is entered in *Administration › Licence et mises à jour*
+and stored encrypted with `APP_ENCRYPTION_KEY`.
+
 ## Web
 
 | Variable | Default | Description |
@@ -78,3 +89,26 @@ values. Explicit values (process environment, `.env`) always take precedence. Th
 | `AUTO_MIGRATE` | `true`: pending migrations are applied before the API listens; `false` to run `./migrate.sh` by hand |
 
 `APP_URL` must be set; the API refuses to start with the placeholder value of `config.env`.
+
+`<install>/license.json` (`{"serverUrl": "...", "publicKey": "..."}`) sets `LICENSE_SERVER_URL` and
+`LICENSE_PUBLIC_KEY` unless they are already defined; empty values leave licensing off; invalid JSON stops
+the start with an explicit message. Updates never replace `config.env`, `license.json` or `storage/`.
+
+## Licence server
+
+Provider side (`apps/license-server`). In development they are read from the repository `.env`; in its
+release package from `config.env` (`PUBLIC_URL`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`
+build the two main ones).
+
+| Variable | Default | Description |
+|---|---|---|
+| `LICENSE_DATABASE_URL` | — (required) | MySQL database of the licence server (separate from any clinic database). |
+| `LICENSE_PUBLIC_URL` | `http://localhost:4100` | Public HTTPS address (cookies, origin checks, dashboard). |
+| `LICENSE_PORT` / `LICENSE_HOST` | `4100` / `127.0.0.1` | Listening address (`PORT` from Passenger takes precedence). |
+| `LICENSE_STORAGE_DIR` | `<package>/storage` | Signing key, setup code, `releases/`. |
+| `LICENSE_GRACE_DAYS` | `30` | Validity of licence tokens, i.e. how long installations work offline (3–90). |
+| `LICENSE_COOKIE_SECURE` | `true` in the package | Secure admin cookie; required in production. |
+| `LICENSE_SESSION_HOURS` | `8` | Admin session lifetime (1–72). |
+| `TRUST_PROXY` | `1` | Reverse proxies in front (client IP for rate limits). |
+| `LICENSE_SHADOW_DATABASE_URL`, `LICENSE_TEST_DATABASE_URL` | — | Development: `prisma migrate dev`; e2e tests (name must end in `_test`). |
+

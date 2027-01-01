@@ -4,6 +4,22 @@ A clinic's data is its **MySQL database** plus the **`STORAGE_DIR`** folder (fil
 phases). Also keep the **`.env`** file, especially `APP_ENCRYPTION_KEY`, in a separate safe place: values encrypted
 with the key are unreadable without it.
 
+## From the application (recommended, no terminal)
+
+*Administration › Sauvegardes* (`system.backup`; restore: `system.restore`, Super Administrator by default).
+
+- **Create**: a consistent snapshot of the whole database (one transaction), written as SQL compressed with gzip
+  (`dentclinic-manual-YYYYMMDD-HHMMSS.sql.gz`) in `storage/backups/` (mode 600). The file ends with the line
+  `-- DentClinic dump complete`; a file without it is refused.
+- **Automatic**: every night (first run after 01:00, Africa/Algiers) by the application or by the cron task
+  (`cpanel/app/task.cjs`); the 7 latest are kept. Can be switched off on the page. Updates keep their own
+  `pre-update` backups (3 latest), restores their `pre-restore` safety backups (3 latest).
+- **Download**: after typing your password. Keep copies off the server, encrypted (USB drive, encrypted disk).
+- **Restore**: password + confirmation. The application goes into maintenance, takes a safety backup, replaces
+  every table with the backup's content, re-applies the migrations of the running version, then leaves
+  maintenance. If the restore fails, the safety backup is put back. A backup made by a newer version is refused.
+- **phpMyAdmin**: the `.sql.gz` file can also be imported with phpMyAdmin → Import, into an empty database.
+
 ## Automated backups (`infrastructure/backup/backup.sh`)
 
 ```bash

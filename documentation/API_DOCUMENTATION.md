@@ -277,6 +277,27 @@ booked within 30 days of the launch: an indicator, not proof of causality.
 PDF: invoices (`/print/invoices/:id`) and reports (`/print/reports`) are print-ready pages rendered by the browser,
 which produces the PDF (“Save as PDF”), so Arabic is shaped correctly.
 
+## Endpoints (Phase 7)
+
+Licence errors: `errors.licenseReadOnly` (403, read-only mode), `errors.licenseFeature` (403, option not
+licensed), `errors.licenseUserLimit` / `errors.licenseBranchLimit` (403), `errors.maintenance` (503, backup,
+restore or update in progress). Read-only mode and maintenance only affect POST/PUT/PATCH/DELETE.
+
+| Method | Path | Permission | Description |
+|---|---|---|---|
+| GET | `/license/summary` | signed in | mode, reason, usable options, trial end, offline limit, maintenance |
+| GET | `/license` | `system.license` | full status (licence, limits and usage, last check, installation ID) |
+| POST | `/license/activate` | `system.license` | `{licenseKey}`; `errors.licenseRejected` (issue `licenseReasons.<code>`), `errors.licenseServerUnreachable` (502) |
+| POST | `/license/check` | `system.license` | check now |
+| GET | `/backups` | `system.backup` | list, automatic backup setting, last automatic backup and error |
+| POST | `/backups` | `system.backup` | create a backup (201) |
+| PUT | `/backups/settings` | `system.backup` | `{autoDaily}` |
+| POST | `/backups/:name/download` | `system.backup` | `{password}` → `application/gzip` (10/min) |
+| DELETE | `/backups/:name` | `system.backup` | delete (204) |
+| POST | `/backups/:name/restore` | `system.restore` | `{password, confirm: true}` → `{safetyBackup}` (5/min) |
+| GET | `/updates` | `system.license` | current version, signed offer and eligibility, state, history |
+| POST | `/updates/install` | `system.update` | `{version, password}`: starts the background update (see UPDATES.md) |
+
 ## Example (curl)
 
 ```bash

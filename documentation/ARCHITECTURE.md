@@ -8,9 +8,9 @@
  (staff)                │  :3000                                         :4000          (clinic DB)│
                         │                                                 └──▶ STORAGE_DIR (files) │
                         └─────────────────────────────────────────────────────────────────────────┘
-                                         │ Phase 7: installation ID, licence key, version only
-                                         ▼
-                              Central licence server (never receives patient data)
+                                         │ licence key, installation ID, version, domain, technical status
+                                         ▼  ◀── signed licence token, signed update manifest, package
+                              Central licence server (provider; own database; never receives patient data)
 ```
 
 - **Separate installation per clinic.** Each clinic has its own database, files, keys and URL. No multi-tenant data mixing.
@@ -108,6 +108,25 @@ console (staff test) ───────────────────�
 - PDFs are produced by the browser from print pages (`/print/...`), not by the server, so that Arabic text is shaped
   correctly without bundling fonts or a headless browser on shared hosting.
 
+### Licensing, backups and updates (Phase 7)
+
+- `modules/license`: `LicenseService` keeps the licence state in `system_state` (encrypted key, token, trial
+  start, last check, refusal, update offer), evaluates it with the pure function `evaluateLicense`
+  (UNCONFIGURED, TRIAL, ACTIVE, GRACE, READ_ONLY), and contacts the server every 12 hours. `LicenseGuard`
+  (fourth global guard, after throttling, authentication and permissions) refuses unsafe requests in
+  read-only mode or during maintenance, and checks `@RequiresFeature`; `@AllowReadOnly` / `@LicenseExempt`
+  mark what stays available (sign-in, licence, backups, webhooks). Limits are checked in the users and
+  branches services.
+- `modules/backups`: logical SQL dump with the `mariadb` driver in one consistent-snapshot transaction, gzip
+  streaming, restore statement by statement; nightly job claimed in the database.
+- `modules/updates`: background job (download, verify, extract with `tar`, check migrations, back up, switch).
+  `start.ts` finishes or rolls back an update at boot. The launcher `cpanel/app/app.cjs` (CommonJS, stable
+  across versions) chooses `versions/<x.y.z>` from `current-version`, counts start attempts and switches back
+  when the new version fails; `cpanel/server.cjs` (per version) serves web and API in one process.
+- `apps/license-server`: Express 5, its own Prisma schema (admins, sessions, clinics, licences, installations,
+  releases, audit), vanilla JS admin page served from the same origin. See [LICENSE_SERVER.md](LICENSE_SERVER.md)
+  and [UPDATES.md](UPDATES.md).
+
 ## Web (Next.js)
 
 - `(auth)` route group: `/login`, `/setup`, `/change-password`. `(app)` group: authenticated pages inside `AppShell`.
@@ -125,7 +144,7 @@ console (staff test) ───────────────────�
 - The AI receptionist (Phase 4, opt-in) sends pseudonymised conversation text to the configured OpenAI-compatible API.
   Names, phone numbers, e-mails and long digit sequences are replaced before every call; medical records are never
   sent (see SECURITY.md).
-- The future licence server only exchanges the installation ID, licence key, version and technical status. It uses signed licence tokens verified offline, with a grace period.
+- The licence server (Phase 7) only receives the licence key, installation ID, version, domain name and technical status. It issues Ed25519-signed licence tokens verified offline, with a grace period.
 
 ## Roadmap
 
@@ -137,6 +156,6 @@ console (staff test) ───────────────────�
 | 4 ✅ | AI receptionist, AI provider integration, voice processing, scheduling tools (FR/AR/Darija) |
 | 5 ✅ | Telephony, marketing, follow-up automation |
 | 6 ✅ | Financial management (billing, payments: cash/CIB/EDAHABIA/CCP/transfer), analytics, reports |
-| 7 | Licensing, installation packages, update mechanism, security testing, production deployment |
+| 7 ✅ | Licensing, installation packages, update mechanism, security testing, production deployment (1.0.0) |
 
 Clinical records (dental chart, treatments, documents) are not assigned to a phase yet.

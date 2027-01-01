@@ -17,7 +17,7 @@ with versioned SQL migrations in `packages/database/prisma/migrations`.
 | Table | Purpose |
 |---|---|
 | `clinic_settings` | Single row (`id = 1`, enforced by a CHECK constraint): installation ID, clinic identity, NIF/NIS/RC/AI, wilaya, locale, timezone, currency, working hours (JSON), default appointment length, session idle timeout, setup completion time. |
-| `system_state` | Key/value installation state (setup token hash; licence cache later). |
+| `system_state` | Key/value installation state (setup token hash; licence and backup state, see Phase 7). |
 | `wilayas` | 58 wilayas (code, FR and AR names), synchronised at start-up. |
 | `communes` | Communes per wilaya. The table exists but is **not populated yet** (see below). |
 | `branches` | Clinic sites: name, code, phone, address, wilaya, main flag, active flag, soft delete. |
@@ -108,6 +108,32 @@ above the total, a quantity ≤ 0 and a zero payment or expense.
 | `cash_closings` | One per branch and day (`UNIQUE (branch_id, date)`): opening float, cash in, cash out, expected, counted, difference, note, who closed it and when. |
 
 Every creation, change, issue, cancellation, payment, void, closing, reopening and export is written to `audit_logs`.
+
+## Phase 7 (no migration in the clinic database)
+
+Licensing and backups store their state in `system_state`:
+
+| Key | Content |
+|---|---|
+| `license.key` | licence key, encrypted (AES-256-GCM) |
+| `license.token` | last signed licence token |
+| `license.trialStartedAt` | start of the 30-day trial |
+| `license.blocked` | refusal code from the server (read-only until a valid check) |
+| `license.lastCheckAt`, `license.lastSuccessAt`, `license.lastError` | last contacts |
+| `license.update` | signed update offer (manifest and signature) |
+| `backup.autoDaily`, `backup.lastAutoAt`, `backup.lastError` | automatic backup |
+
+Update state lives in files (`storage/update/state.json`, `history.json`), because it must survive a database
+restore. New permissions `system.license`, `system.backup` (Clinic administrator), `system.restore`,
+`system.update` (no role by default; Super Administrator has all) are added by the reference-data sync at start-up.
+
+### Licence server database
+
+Separate schema `apps/license-server/prisma/schema.prisma`, separate database (`LICENSE_DATABASE_URL`), migration
+`20270101192802_license_server_init`: `admins`, `admin_sessions` (hashed tokens), `clinics`, `licenses` (key hash,
+last four characters, plan, status, options JSON, limits, dates), `installations` (installation ID, domain,
+version, technical status, first/last seen), `releases` (version, file, SHA-256, size, signed manifest),
+`audit_logs`, `system_state`. CHECK constraints guard plans, statuses and limits. No health data.
 
 ## Migrations
 

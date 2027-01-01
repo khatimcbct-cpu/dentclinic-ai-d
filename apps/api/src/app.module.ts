@@ -4,6 +4,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ConfigModule } from './config/config.module.js';
 import type { AppConfig } from './config/env.js';
 import { AuthGuard } from './common/guards/auth.guard.js';
+import { LicenseGuard } from './common/guards/license.guard.js';
 import { PermissionsGuard } from './common/guards/permissions.guard.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { AiModule } from './modules/ai/ai.module.js';
@@ -16,6 +17,9 @@ import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 import { FollowUpsModule } from './modules/followups/followups.module.js';
 import { MarketingModule } from './modules/marketing/marketing.module.js';
 import { TelephonyModule } from './modules/telephony/telephony.module.js';
+import { LicenseModule } from './modules/license/license.module.js';
+import { BackupsModule } from './modules/backups/backups.module.js';
+import { UpdatesModule } from './modules/updates/updates.module.js';
 import { FinanceModule } from './modules/finance/finance.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
 import { PatientsModule } from './modules/patients/patients.module.js';
@@ -43,6 +47,7 @@ export class AppModule {
         }),
         PrismaModule,
         AuditModule,
+        LicenseModule,
         AuthModule,
         SetupModule,
         UsersModule,
@@ -61,13 +66,16 @@ export class AppModule {
         FinanceModule,
         ReportsModule,
         DashboardModule,
+        BackupsModule,
+        UpdatesModule,
         SystemModule,
       ],
       providers: [
-        // Order matters: rate limit → authenticate (+ CSRF) → authorise.
+        // Order matters: rate limit → authenticate (+ CSRF) → authorise → licence / maintenance.
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_GUARD, useClass: PermissionsGuard },
+        { provide: APP_GUARD, useClass: LicenseGuard },
       ],
     };
   }

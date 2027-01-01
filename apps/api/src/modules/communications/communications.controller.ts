@@ -19,6 +19,7 @@ import { CommunicationsService } from './communications.service.js';
 import { MessagingSettingsService } from './messaging-settings.service.js';
 import { MessagingService } from './messaging.service.js';
 import { NotificationsService } from './notifications.service.js';
+import { AllowReadOnly, RequiresFeature } from '../../common/decorators/license.decorators.js';
 
 @ApiTags('Communications')
 @ApiCookieAuth()
@@ -57,6 +58,7 @@ export class CommunicationsController {
   }
 
   @Post('messages/template')
+  @RequiresFeature('whatsapp')
   @RequirePermissions('communications.send')
   @ApiZodBody(sendTemplateSchema)
   async sendTemplate(@CurrentAuth() auth: AuthContext, @Body({ schema: sendTemplateSchema }) body: z.output<typeof sendTemplateSchema>, @ReqMeta() meta: RequestMeta) {
@@ -65,6 +67,7 @@ export class CommunicationsController {
   }
 
   @Post('messages/text')
+  @RequiresFeature('whatsapp')
   @RequirePermissions('communications.send')
   @ApiZodBody(sendTextSchema)
   async sendText(@CurrentAuth() auth: AuthContext, @Body({ schema: sendTextSchema }) body: z.output<typeof sendTextSchema>, @ReqMeta() meta: RequestMeta) {
@@ -82,6 +85,7 @@ export class CommunicationsController {
 
 @ApiTags('Communications')
 @ApiCookieAuth()
+@RequiresFeature('whatsapp')
 @Controller('messaging')
 export class MessagingSettingsController {
   constructor(private readonly settings: MessagingSettingsService) {}
@@ -150,6 +154,7 @@ const notificationQuery = z.object({ unreadOnly: z.enum(['true', 'false']).optio
 /** Personal notifications: every authenticated user sees only their own. */
 @ApiTags('Notifications')
 @ApiCookieAuth()
+@AllowReadOnly()
 @Controller('notifications')
 export class NotificationsController {
   constructor(private readonly notifications: NotificationsService) {}

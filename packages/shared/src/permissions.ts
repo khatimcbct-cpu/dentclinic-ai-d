@@ -114,6 +114,12 @@ export const PERMISSION_DEFINITIONS = define([
   { key: 'reports.export', module: 'reports', sensitive: true, defaultRoles: ['CLINIC_ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER'] },
   // Audit
   { key: 'audit.view', module: 'audit', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
+  // Phase 7: licence, backups, updates. Restoring a backup and installing an update replace the
+  // whole installation: no role gets them by default (SUPER_ADMIN has every permission).
+  { key: 'system.license', module: 'system', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
+  { key: 'system.backup', module: 'system', sensitive: true, defaultRoles: ['CLINIC_ADMIN'] },
+  { key: 'system.restore', module: 'system', sensitive: true, defaultRoles: [] },
+  { key: 'system.update', module: 'system', sensitive: true, defaultRoles: [] },
 ]);
 
 export type PermissionKey = (typeof PERMISSION_DEFINITIONS)[number]['key'];

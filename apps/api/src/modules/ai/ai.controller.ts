@@ -9,12 +9,14 @@ import { CurrentAuth, ReqMeta, RequirePermissions } from '../../common/decorator
 import type { AuthContext, RequestMeta } from '../../common/request-context.js';
 import { AiConversationsService } from './ai-conversations.service.js';
 import { AiSettingsService } from './ai-settings.service.js';
+import { RequiresFeature } from '../../common/decorators/license.decorators.js';
 
 /** Upper bound for multer; the configured AI_MAX_AUDIO_MB is enforced by the service. */
 const UPLOAD_LIMIT = 25 * 1024 * 1024;
 
 @ApiTags('AI receptionist')
 @ApiCookieAuth()
+@RequiresFeature('ai')
 @Controller('ai')
 export class AiController {
   constructor(

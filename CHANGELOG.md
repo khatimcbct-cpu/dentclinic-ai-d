@@ -4,6 +4,39 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## [Unreleased]
 
+## [1.0.0] — 2027-01-01 — Phase 7: licensing, updates, backups, production
+
+### Added
+- **Licence server** (`apps/license-server`, separate package and database, operated by the provider):
+  clinics, licences (lifetime with maintenance date, or subscription; options WhatsApp / AI / telephony /
+  marketing; user, branch and installation limits), installations, versions and update packages, audit log;
+  French admin page; Argon2id admin accounts, one-time setup code, strict CSP, rate limits.
+  It never receives patient data. Package `dentclinic-license-server-X.Y.Z.tar.gz` (cPanel without terminal or VPS).
+- **Licensing in each installation** (*Administration › Licence et mises à jour*, `system.license`):
+  30-day trial, activation with a `DCL-…` key (stored encrypted), Ed25519-signed tokens verified offline,
+  checks every 12 h, offline grace period (30 days by default), read-only mode instead of a lock-out
+  (records stay readable and exportable), options and limits enforced by the API and hidden in the menu,
+  banner for trial / offline / read-only / maintenance.
+- **In-app updates** (`system.update`): signed manifest, download checked against size and SHA-256, migration
+  compatibility check, maintenance mode, pre-update backup, atomic switch between `versions/`, restart, and
+  **automatic rollback** (previous version + database restore) if the new version does not start.
+  New launcher `cpanel/app/app.cjs` and `cpanel/server.cjs`; `cpanel/app/task.cjs` for cron.
+- **Backups** (*Administration › Sauvegardes*, `system.backup`, restore `system.restore`): consistent SQL dump
+  compressed (`.sql.gz`, importable in phpMyAdmin), created from the application without terminal,
+  nightly automatic backup (7 kept), download after password confirmation, restore with password and
+  confirmation after an automatic safety backup, all audited.
+- Security test suite (headers, cookies, Argon2id, CSRF / origin, injection, append-only audit).
+- Documentation: `UPDATES.md`, `LICENSE_SERVER.md`; VPS unit `infrastructure/vps/dentclinic.service`.
+
+### Changed
+- Version 1.0.0 for every package. The cron command becomes `node task.cjs` (see `LISEZ-MOI-CPANEL.txt`).
+- `messaging-run` also takes the nightly backup when due.
+- Dependency overrides fix advisories in development tooling (`pnpm audit`: no known vulnerabilities).
+- `.gitignore`: only the root `/backups/` folder is ignored.
+
+### Upgrade from 0.x
+Manual, once (folder swap, see `documentation/UPDATES.md`); later versions install from the application.
+
 ## [0.6.0] — 2027-01-01 — Phase 6: finance, analytics and reports
 
 ### Added

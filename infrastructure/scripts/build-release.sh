@@ -8,8 +8,11 @@
 # Layout:
 #   api/        NestJS API: dist + flat production node_modules
 #   web/        Next.js standalone server (apps/web/server.js) + static assets
-#   cpanel/     Passenger startup files: cpanel/app/app.cjs (single application serving web + API),
+#   cpanel/     cpanel/app/app.cjs: launcher (single application serving web + API, also the VPS
+#               service), which starts cpanel/server.cjs of the current version (see UPDATES.md);
 #               or cpanel/api/app.cjs + cpanel/web/app.cjs (two applications)
+#   license.json  licence server address and public key (empty: licensing off). Filled from
+#               LICENSE_SERVER_URL / LICENSE_PUBLIC_KEY when they are set while building.
 #   api/migrations  SQL migrations, applied by migrate.sh (api/dist/cli/migrate.js)
 #   infrastructure/  backup, restore, Nginx and systemd files
 #   install.sh  guided installer (writes .env, runs migrations, prints the cPanel values)
@@ -59,6 +62,8 @@ rm -rf "$OUT/web/node_modules/.pnpm/"@img+sharp-libvips-linuxmusl-* "$OUT/web/no
 mkdir -p "$OUT/cpanel/app" "$OUT/cpanel/api" "$OUT/cpanel/web" "$OUT/infrastructure"
 # cpanel/app: single application (recommended); cpanel/api + cpanel/web: two-application layout.
 cp infrastructure/cpanel/app.cjs "$OUT/cpanel/app/app.cjs"
+cp infrastructure/cpanel/server.cjs "$OUT/cpanel/server.cjs"
+cp infrastructure/cpanel/task.cjs "$OUT/cpanel/app/task.cjs"
 cp infrastructure/cpanel/api-app.cjs "$OUT/cpanel/api/app.cjs"
 cp infrastructure/cpanel/web-app.cjs "$OUT/cpanel/web/app.cjs"
 cp -r infrastructure/backup infrastructure/vps "$OUT/infrastructure/"
@@ -69,6 +74,12 @@ cp infrastructure/cpanel/config.env "$OUT/config.env"
 chmod +x "$OUT/migrate.sh" "$OUT/install.sh"
 cp .env.example "$OUT/.env.example"
 cp README.md CHANGELOG.md "$OUT/"
+LICENSE_SERVER_URL="${LICENSE_SERVER_URL:-}" LICENSE_PUBLIC_KEY="${LICENSE_PUBLIC_KEY:-}" node -e '
+  const f = { serverUrl: process.env.LICENSE_SERVER_URL, publicKey: process.env.LICENSE_PUBLIC_KEY };
+  if (!f.serverUrl !== !f.publicKey) { console.error("Set both LICENSE_SERVER_URL and LICENSE_PUBLIC_KEY, or neither"); process.exit(1); }
+  require("fs").writeFileSync(process.argv[1], JSON.stringify(f, null, 2) + "\n");' "$OUT/license.json"
 
 tar -C "$REPO/release" -cf - "dentclinic-$VERSION" | gzip -9 > "$REPO/release/dentclinic-$VERSION.tar.gz"
+( cd "$REPO/release" && sha256sum "dentclinic-$VERSION.tar.gz" > "dentclinic-$VERSION.tar.gz.sha256" )
 echo "Release ready: release/dentclinic-$VERSION.tar.gz"
+echo "  licence server: ${LICENSE_SERVER_URL:-(none: licensing off in license.json)}"

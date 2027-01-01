@@ -6,6 +6,7 @@ import { AppError, Errors } from '../../common/errors.js';
 import type { AuthContext, RequestMeta } from '../../common/request-context.js';
 import { PrismaService, type Tx } from '../../prisma/prisma.service.js';
 import { AuditAction, AuditService } from '../audit/audit.service.js';
+import { LicenseService } from '../license/license.service.js';
 
 type BranchInput = z.output<typeof branchSchema>;
 
@@ -34,6 +35,7 @@ export class BranchesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly license: LicenseService,
   ) {}
 
   /** Users without all-branch access only see their assigned branches. */
@@ -57,6 +59,7 @@ export class BranchesService {
   }
 
   async create(auth: AuthContext, input: BranchInput, meta: RequestMeta): Promise<BranchDto> {
+    if (input.isActive) await this.license.assertLimit('branches');
     const row = await this.prisma.$transaction(async (tx) => {
       await this.assertCodeFree(input.code, undefined, tx);
       const created = await tx.branch.create({ data: input, include });
@@ -73,6 +76,7 @@ export class BranchesService {
       if (current.isMain && !input.isActive) {
         throw new AppError(HttpStatus.CONFLICT, ERROR_CODES.mainBranchLocked, 'The main branch cannot be deactivated');
       }
+      if (input.isActive && !current.isActive) await this.license.assertLimit('branches');
       await this.assertCodeFree(input.code, id, tx);
       const updated = await tx.branch.update({ where: { id }, data: input, include });
       await this.audit.log({ action: AuditAction.branchUpdated, actorId: auth.user.id, entityType: 'branch', entityId: id, meta }, tx);

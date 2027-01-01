@@ -123,6 +123,40 @@ patient data.
   actions: `ai.settings_updated`, `ai.tested`, `ai.conversation_started`, `ai.appointment_booked`,
   `ai.appointment_cancelled`, `ai.handed_off`, `ai.resumed`, `ai.transcribed` (no message content in the audit log).
 
+## Licensing, updates and backups (Phase 7)
+
+- **Central server boundary.** An installation sends the licence server only its licence key, installation ID,
+  version, domain name and technical status (mode, Node.js version, platform, uptime) — the request schema
+  admits nothing else, and the e2e suite asserts the exact fields. See [LICENSE_SERVER.md](LICENSE_SERVER.md).
+- **Keys and tokens.** The licence key is stored encrypted (AES-256-GCM, associated data `license.key`) and only
+  its last four characters are displayed; the server keeps only its SHA-256 hash. Licence tokens and update
+  manifests are Ed25519-signed by the provider and verified offline with the public key of `license.json`; a
+  forged token is ignored (tested).
+- **Availability.** A network failure never blocks access to records: offline grace period, then read-only mode
+  (reading, printing, CSV export, sign-in, backups stay available). Enforcement runs in a global guard after
+  authentication and permissions; only unsafe methods are affected.
+- **Updates.** Only packages offered by the licence server with a valid signature are installed; size and
+  SHA-256 are checked, extraction is confined to the package folder, migrations are checked against the
+  database, a backup precedes the switch, and a failed start rolls back the code and the database. Requires
+  `system.update` (no role by default) and the user's password; audited (`updates.*`).
+- **Backups.** Written to `storage/backups` with mode 600, never under a public path; file names are validated
+  against a strict pattern (no path traversal). Download requires `system.backup` and the password (rate
+  limited, audited); restore requires `system.restore` (no role by default), the password and an explicit
+  confirmation, runs in maintenance mode after an automatic safety backup, and is audited. Backups contain
+  health data: keep downloaded copies encrypted and off-site.
+- **Dependencies.** `pnpm audit` reports no known vulnerability (overrides pin fixed versions of transitive
+  development dependencies). The licence server package excludes the Prisma CLI.
+
+### Security testing performed for 1.0.0
+
+- Automated: 141 API e2e tests (RBAC, CSRF and origin checks, session revocation, lockout, branch scoping,
+  licence enforcement, backups, injection attempts, headers and cookies, Argon2id storage, append-only audit),
+  11 licence-server e2e tests (admin sessions, CSRF header, setup code, key hashing, installation limits,
+  package access), unit tests of token signing and licence evaluation.
+- End-to-end on packaged installations: activation, revocation → read-only, update 1.0.0 → 1.0.1, broken
+  update → automatic rollback with database restore.
+- Not performed: an external penetration test; recommended before a large-scale rollout.
+
 ## Transport and headers
 
 - HTTPS is mandatory in production: the API refuses to start with `NODE_ENV=production` unless `COOKIE_SECURE=true`. On a VPS, Nginx adds HSTS.
@@ -140,7 +174,7 @@ patient data.
 
 - `.env` (mode 600) is git-ignored and holds `DATABASE_URL` and `APP_ENCRYPTION_KEY`. No secret is exposed to the browser bundle; the web only knows `API_INTERNAL_URL`.
 - `APP_ENCRYPTION_KEY` encrypts stored third-party credentials with AES-256-GCM (WhatsApp since Phase 3; telephony and AI providers later). Back it up separately from database backups: without it, the WhatsApp credentials must be entered again.
-- Backups contain health data: encrypt them (`BACKUP_GPG_RECIPIENT`) and keep them off public paths.
+- Backups contain health data: encrypt them (`BACKUP_GPG_RECIPIENT`) and keep them off public paths. In-app backups are not encrypted on the server (same trust boundary as the database); encrypt downloaded copies.
 
 ## Operator checklist
 
@@ -153,6 +187,8 @@ patient data.
 - [ ] OS and Node.js security updates applied
 - [ ] ANPDP formalities completed by the clinic (including WhatsApp and AI processors if enabled)
 - [ ] AI receptionist: project API key with a spending limit; provider data retention reviewed
+- [ ] Licence server: HTTPS, strong admin password, `storage/signing-key.pem` and its database backed up
+- [ ] `system.restore` and `system.update` granted only to people who need them
 
 ## Known limitations (Phase 1)
 

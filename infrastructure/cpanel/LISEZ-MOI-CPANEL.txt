@@ -62,11 +62,11 @@ Si Node.js 22 n'est pas proposé, demandez-le à votre hébergeur.
 
 
 ÉTAPE 7 — Tâche Cron  (cPanel › Tâches Cron, recommandée)
-  Elle envoie les messages WhatsApp et les campagnes, et crée les relances automatiques
-  (Suivi & tâches) même quand personne n'utilise l'application.
+  Elle envoie les messages WhatsApp et les campagnes, crée les relances automatiques
+  (Suivi & tâches) et fait la sauvegarde de nuit, même quand personne n'utilise l'application.
   En haut de la page Setup Node.js App, cPanel affiche une commande qui commence par
   « source /home/cpuser/nodevenv/... ». Ajoutez une tâche « Toutes les 5 minutes » :
-      source /home/cpuser/nodevenv/dentclinic/cpanel/app/22/bin/activate && cd /home/cpuser/dentclinic/api && node dist/cli/messaging-run.js >> /home/cpuser/dentclinic/storage/messaging.log 2>&1
+      source /home/cpuser/nodevenv/dentclinic/cpanel/app/22/bin/activate && cd /home/cpuser/dentclinic/cpanel/app && node task.cjs >> /home/cpuser/dentclinic/storage/tasks.log 2>&1
   (remplacez cpuser par votre nom d'utilisateur et 22 par la version affichée).
 
 
@@ -76,7 +76,29 @@ EN CAS DE PROBLÈME
   - Après toute modification de config.env : RESTART l'application.
   - Avec un accès Terminal, « bash install.sh » remplit aussi la configuration.
 
+LICENCE
+  Le fichier license.json (adresse du serveur de licences et clé publique) est fourni
+  rempli par votre fournisseur. Vide, le logiciel fonctionne sans licence.
+  Après l'installation : Administration › Licence et mises à jour › saisissez votre clé
+  (30 jours d'essai avant). Seuls la clé, l'identifiant d'installation, la version et le
+  nom de domaine sont envoyés : jamais de données patients.
+
+SAUVEGARDES
+  Administration › Sauvegardes : créer, télécharger (avec votre mot de passe),
+  restaurer. Une sauvegarde automatique est faite chaque nuit (7 conservées).
+  Téléchargez-en une régulièrement et gardez-la hors du serveur.
+
 MISE À JOUR
-  Sauvegardez la base (cPanel › Sauvegarde), config.env et le dossier storage/.
-  Extrayez la nouvelle version, recopiez config.env et storage/ dedans, renommez les
-  dossiers, puis RESTART l'application : les nouvelles tables sont créées seules.
+  Depuis la version 1.0.0 : Administration › Licence et mises à jour › « Installer la
+  mise à jour ». Sauvegarde, installation et redémarrage sont automatiques ; en cas
+  d'échec, l'ancienne version et les données sont rétablies automatiquement.
+  Sans licence, ou depuis une version 0.x (une seule fois) :
+   1. Créez et téléchargez une sauvegarde.
+   2. Envoyez dentclinic-X.Y.Z.tar.gz dans votre dossier personnel (à côté du dossier
+      dentclinic, PAS dedans) et « Extract » : un dossier dentclinic-X.Y.Z est créé.
+   3. Copiez dans dentclinic-X.Y.Z, en remplaçant : config.env, license.json (s'il
+      est rempli) et le dossier storage, depuis dentclinic.
+   4. Renommez dentclinic en dentclinic-ancien, puis dentclinic-X.Y.Z en dentclinic.
+   5. RESTART l'application. Mettez à jour la tâche Cron (commande ci-dessus).
+  N'extrayez jamais une nouvelle version PAR-DESSUS l'installation : son config.env
+  est vide.

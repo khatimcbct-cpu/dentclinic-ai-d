@@ -77,7 +77,7 @@ const CREATE_TABLE = `CREATE TABLE IF NOT EXISTS \`_prisma_migrations\` (
   PRIMARY KEY (\`id\`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`;
 
-function connectionOptions(url: string): ConnectionConfig {
+export function connectionOptions(url: string): ConnectionConfig {
   const u = new URL(url);
   if (u.protocol !== 'mysql:' && u.protocol !== 'mariadb:') {
     throw new Error('DATABASE_URL must be a mysql:// connection string');

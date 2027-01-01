@@ -13,9 +13,11 @@ import { toSessionUser } from '../auth/auth.service.js';
 import { setAuthCookies } from '../auth/cookies.js';
 import { SessionService } from '../auth/session.service.js';
 import { SetupService } from './setup.service.js';
+import { LicenseExempt } from '../../common/decorators/license.decorators.js';
 
 @ApiTags('Setup')
 @Public()
+@LicenseExempt()
 @Controller('setup')
 export class SetupController {
   constructor(

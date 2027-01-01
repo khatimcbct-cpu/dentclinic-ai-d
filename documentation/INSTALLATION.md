@@ -84,3 +84,13 @@ pnpm db:migrate
 ```
 
 Reference data (permissions, roles, wilayas) is synchronised automatically when the API starts.
+
+Release packages (cPanel, VPS option A) update from *Administration › Licence et mises à jour*, with a backup
+and automatic rollback; see [UPDATES.md](UPDATES.md).
+
+## Licence
+
+Installations from a release package read `license.json` (licence server address and public key, provided by the
+software provider). After the first-run setup, enter the licence key in *Administration › Licence et mises à jour*;
+the installation runs a 30-day trial until then. See [LICENSE_SERVER.md](LICENSE_SERVER.md). In development,
+licensing is off unless `LICENSE_SERVER_URL` and `LICENSE_PUBLIC_KEY` are set.

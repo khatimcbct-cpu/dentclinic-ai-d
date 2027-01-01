@@ -1,0 +1,28 @@
+# Release package on a VPS (recommended): one service running the launcher, which serves the web
+# interface and the API, and supports in-app updates with automatic rollback (UPDATES.md).
+# Install: extract dentclinic-X.Y.Z.tar.gz to /opt/dentclinic (owned by the dentclinic user), fill
+# /opt/dentclinic/config.env and license.json, then:
+#   cp infrastructure/vps/dentclinic.service /etc/systemd/system/ && systemctl enable --now dentclinic
+[Unit]
+Description=DentClinic AI DZ (launcher: web + API)
+After=network.target mysql.service
+
+[Service]
+Type=simple
+User=dentclinic
+WorkingDirectory=/opt/dentclinic/cpanel/app
+Environment=NODE_ENV=production
+Environment=PORT=3000
+ExecStart=/usr/bin/node app.cjs
+# The application exits on purpose after installing an update: always restart it.
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+# Updates write versions/ and current-version next to config.env.
+ReadWritePaths=/opt/dentclinic
+
+[Install]
+WantedBy=multi-user.target

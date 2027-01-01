@@ -1,0 +1,39 @@
+{
+  "name": "@dentclinic/license-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Central licence and update server operated by the software provider (no patient data).",
+  "scripts": {
+    "generate": "prisma generate",
+    "build": "prisma generate && tsc -p tsconfig.build.json",
+    "start": "node dist/src/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
+    "migrate:dev": "prisma migrate dev",
+    "migrate:deploy": "node dist/src/cli/migrate.js deploy",
+    "migrate:status": "node dist/src/cli/migrate.js status"
+  },
+  "dependencies": {
+    "@dentclinic/database": "workspace:*",
+    "@dentclinic/shared": "workspace:*",
+    "@node-rs/argon2": "^2.2.2",
+    "@prisma/adapter-mariadb": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^17.4.2",
+    "express": "^5.3.0",
+    "helmet": "^8.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.6",
+    "@types/supertest": "^7.2.1",
+    "prisma": "7.10.1",
+    "supertest": "^7.3.2",
+    "vite": "^8.4.1",
+    "vitest": "^4.1.12"
+  }
+}

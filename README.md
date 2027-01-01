@@ -3,17 +3,18 @@
 Dental clinic management and AI automation platform for Algerian clinics. **Original design, code and branding.**
 
 Each clinic runs **its own installation** (web front-end + API + MySQL database) on shared cPanel
-hosting or a VPS. Patient data stays in the clinic's database. A future central licence server
-(Phase 7) will never receive patient data.
+hosting or a VPS. Patient data stays in the clinic's database. The provider's central licence server
+(`apps/license-server`) manages licences and updates and never receives patient data.
 
-> **Status: Phase 6 (finance, analytics, reports) complete.** Phase 1 delivered authentication, users, roles
+> **Status: version 1.0.0 — Phase 7 (licensing, updates, production) complete.** Phase 1 delivered authentication, users, roles
 > and permissions, clinic settings, branches, audit log, first-run setup and dashboard. Phase 2 added the
 > patient CRM, practitioners, rooms, appointment types and the appointment calendar. Phase 3 added WhatsApp
 > messaging, automatic appointment messages, the communication history and notifications. Phase 4 adds the AI
 > receptionist (OpenAI) on WhatsApp, with voice-note transcription, scheduling tools and a test console. Phase 5
 > adds team tasks, automatic follow-ups, consent-based WhatsApp campaigns and the call log with IP PBX integration.
-> Phase 6 adds invoicing, payments, expenses, the daily cash register, analytics and CSV/PDF reports. Licensing,
-> installers and updates come next (see `CHANGELOG.md`).
+> Phase 6 adds invoicing, payments, expenses, the daily cash register, analytics and CSV/PDF reports. Phase 7
+> (version 1.0.0) adds licensing with an offline grace period, the licence server, in-app updates with automatic
+> rollback, backups from the application, security testing and production packages (see `CHANGELOG.md`).
 
 ## Features (Phase 1)
 
@@ -74,6 +75,14 @@ hosting or a VPS. Patient data stays in the clinic's database. A future central 
 - Dashboard: collected today and this month, outstanding, top practitioners; patient file billing card; “Invoice” button on completed appointments
 - Finance permissions per role: receptionists invoice and take payments but do not see reports or expenses; every financial change is audited
 
+## Features (Phase 7 — 1.0.0)
+
+- Licensing (*Licence et mises à jour*): 30-day trial, key activation, lifetime licence with optional maintenance or subscription, paid options (WhatsApp, AI, telephony, marketing) and user/branch limits; Ed25519-signed tokens checked offline; 30-day offline grace period; read-only mode (never a lock-out) when the licence is no longer valid
+- Licence server for the provider (`apps/license-server`): clinics, keys, installations, versions; no patient data — see [documentation/LICENSE_SERVER.md](documentation/LICENSE_SERVER.md)
+- In-app updates: signed and checksummed packages, migration check, pre-update backup, automatic rollback — see [documentation/UPDATES.md](documentation/UPDATES.md)
+- Backups (*Sauvegardes*): SQL backups from the application, nightly automatic backup, password-protected download, restore with safety backup
+- Release packages for cPanel without terminal and for VPS (`infrastructure/vps/dentclinic.service`)
+
 ## Stack
 
 | Layer | Technology |
@@ -100,9 +109,9 @@ Open http://localhost:3000/setup and enter the setup token, which is printed in 
 ```
 apps/api              NestJS API (modules: auth, setup, users, roles, settings, branches, audit, dashboard, reference, health,
                       patients, practitioners, resources (rooms, appointment types), appointments, communications, ai,
-                      followups, campaigns, calls, finance, reports)
+                      followups, campaigns, calls, finance, reports, license, backups, updates)
 apps/web              Next.js front-end
-apps/license-server   Placeholder (Phase 7)
+apps/license-server   Provider's licence and update server (Express, own Prisma schema and database)
 packages/database     Prisma schema, migrations, client, reference-data sync
 packages/shared       Zod schemas, permissions, constants, Algerian phone and wilaya helpers (shared by API and web)
 packages/translations FR / AR / EN messages (type-checked for parity)

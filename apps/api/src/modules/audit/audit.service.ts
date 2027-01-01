@@ -91,6 +91,17 @@ export const AuditAction = {
   reportExported: 'reports.exported',
   aiResumed: 'ai.resumed',
   aiTranscribed: 'ai.transcribed',
+  licenseActivated: 'license.activated',
+  licenseBlocked: 'license.blocked',
+  backupCreated: 'backups.created',
+  backupDownloaded: 'backups.downloaded',
+  backupDeleted: 'backups.deleted',
+  backupRestored: 'backups.restored',
+  backupSettingsUpdated: 'backups.settings_updated',
+  updateStarted: 'updates.started',
+  updateCompleted: 'updates.completed',
+  updateRolledBack: 'updates.rolled_back',
+  updateFailed: 'updates.failed',
 } as const;
 export type AuditActionName = (typeof AuditAction)[keyof typeof AuditAction];
 

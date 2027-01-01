@@ -10,3 +10,12 @@ onlyBuiltDependencies:
   - esbuild
   - sharp
   - unrs-resolver
+
+# Security fixes in transitive dependencies of the Prisma CLI (development tool, not shipped).
+overrides:
+  mysql2: "^3.25.0"
+  effect: "^3.22.1"
+  # Development tooling (ESLint, Nest CLI): not shipped, fixed all the same.
+  js-yaml@4: "^4.3.3"
+  minimatch@11: "^11.0.25"
+  "@isaacs/nonrecursive-glob-match": "^1.1.11"

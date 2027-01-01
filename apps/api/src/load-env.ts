@@ -13,6 +13,19 @@ export function releaseRoot(): string | undefined {
 }
 
 /**
+ * Folder holding config.env, license.json and storage/ in a release: the release root itself for
+ * the first installed version, or the parent of versions/ for versions installed by an update
+ * (<data root>/versions/<x.y.z>). The launcher also passes it in DENTCLINIC_DATA_ROOT.
+ */
+export function dataRoot(root = releaseRoot()): string | undefined {
+  if (!root) return undefined;
+  const fromEnv = process.env['DENTCLINIC_DATA_ROOT'];
+  if (fromEnv && existsSync(fromEnv)) return path.resolve(fromEnv);
+  const parent = path.dirname(root);
+  return path.basename(parent) === 'versions' ? path.dirname(parent) : root;
+}
+
+/**
  * Loads .env files when present. Variables already defined in the process
  * environment (cPanel, systemd, CI) always win. Search order: the current
  * working directory, the repository root (apps/api/dist → ../../../), then the
@@ -29,14 +42,32 @@ export function loadEnvFiles(): void {
     ],
     quiet: true,
   });
-  const root = releaseRoot();
+  const root = dataRoot();
   if (root) {
     const file = path.join(root, 'config.env');
     if (existsSync(file)) {
       for (const [k, v] of Object.entries(parseConfigEnv(readFileSync(file, 'utf8')))) process.env[k] ??= v;
     }
+    applyLicenseFile(path.join(root, 'license.json'), process.env);
     applyReleaseDefaults(root, process.env);
   }
+}
+
+/**
+ * license.json, filled by the software provider: {"serverUrl": "https://…", "publicKey": "MCow…"}.
+ * Empty values (the template shipped in a package) leave licensing off. Invalid JSON is reported
+ * at start-up rather than silently ignored.
+ */
+export function applyLicenseFile(file: string, env: NodeJS.ProcessEnv): void {
+  if (!existsSync(file)) return;
+  let data: { serverUrl?: unknown; publicKey?: unknown };
+  try {
+    data = JSON.parse(readFileSync(file, 'utf8')) as typeof data;
+  } catch {
+    throw new Error(`license.json is not valid JSON (${file})`);
+  }
+  if (typeof data.serverUrl === 'string' && data.serverUrl.trim()) env['LICENSE_SERVER_URL'] ??= data.serverUrl.trim();
+  if (typeof data.publicKey === 'string' && data.publicKey.trim()) env['LICENSE_PUBLIC_KEY'] ??= data.publicKey.trim();
 }
 
 /**
@@ -110,4 +141,10 @@ export function applyReleaseDefaults(root: string, env: NodeJS.ProcessEnv): void
       }
     }
   }
+}
+
+/** SQL migrations folder: api/migrations in a release package, packages/database in the monorepo. */
+export function migrationsDir(): string {
+  const root = releaseRoot();
+  return root ? path.join(root, 'api', 'migrations') : path.resolve(import.meta.dirname, '../../../packages/database/prisma/migrations');
 }

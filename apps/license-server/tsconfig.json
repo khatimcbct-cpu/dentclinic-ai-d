@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "./dist",
+    "resolvePackageJsonExports": true,
+    "types": ["vitest/globals", "node"]
+  },
+  "include": ["src", "test", "generated", "vitest.config.ts", "vitest.config.e2e.ts", "prisma.config.ts"]
+}

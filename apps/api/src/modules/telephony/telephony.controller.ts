@@ -11,6 +11,7 @@ import type { AuthContext, RequestMeta } from '../../common/request-context.js';
 import { verifyTelephonyRequest } from './signature.js';
 import { TelephonySettingsService } from './telephony-settings.service.js';
 import { TelephonyService } from './telephony.service.js';
+import { RequiresFeature } from '../../common/decorators/license.decorators.js';
 
 @ApiTags('Telephony')
 @ApiCookieAuth()
@@ -47,6 +48,7 @@ export class CallsController {
 
 @ApiTags('Telephony')
 @ApiCookieAuth()
+@RequiresFeature('telephony')
 @Controller('telephony')
 export class TelephonyController {
   private readonly logger = new Logger(TelephonyController.name);

@@ -26,8 +26,10 @@ import { AccessService } from './access.service.js';
 import { AuthService, toSessionUser } from './auth.service.js';
 import { clearAuthCookies, setAuthCookies } from './cookies.js';
 import { SessionService } from './session.service.js';
+import { LicenseExempt } from '../../common/decorators/license.decorators.js';
 
 @ApiTags('Authentication')
+@LicenseExempt()
 @Controller('auth')
 export class AuthController {
   constructor(

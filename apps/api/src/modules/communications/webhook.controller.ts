@@ -9,6 +9,7 @@ import { safeEqual } from '../../common/utils/crypto.js';
 import { MessagingSettingsService } from './messaging-settings.service.js';
 import { MessagingService } from './messaging.service.js';
 import { verifyWebhookSignature } from './whatsapp.client.js';
+import { AllowReadOnly } from '../../common/decorators/license.decorators.js';
 
 /**
  * WhatsApp Cloud API webhook (called by Meta, not by browsers).
@@ -18,6 +19,7 @@ import { verifyWebhookSignature } from './whatsapp.client.js';
 @ApiExcludeController()
 @SkipThrottle()
 @Public()
+@AllowReadOnly()
 @Controller('webhooks/whatsapp')
 export class WhatsappWebhookController {
   private readonly logger = new Logger(WhatsappWebhookController.name);

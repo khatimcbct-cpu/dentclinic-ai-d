@@ -1,15 +1,12 @@
-# License server (Phase 7)
+# Licence server
 
-Central service operated by the software provider. **Not implemented yet** — planned for Phase 7.
+Central licence and update service operated by the software provider (no patient data).
+See [documentation/LICENSE_SERVER.md](../../documentation/LICENSE_SERVER.md).
 
-Scope (see `documentation/ARCHITECTURE.md`):
-
-- clinic registrations and installation IDs (each installation already generates a UUID
-  `installation_id`, visible in *Paramètres*);
-- licence issuance, validation and expiry, signed licence tokens (Ed25519) verified offline by
-  each installation, with a temporary offline grace period;
-- software versions and signed update packages.
-
-Hard rule: this service never receives patient records, medical data, documents or any
-identifiable health information. Installations only send their installation ID, licence key,
-software version and technical status.
+```bash
+pnpm --filter @dentclinic/license-server migrate:dev   # development database (LICENSE_DATABASE_URL)
+pnpm --filter @dentclinic/license-server build && pnpm --filter @dentclinic/license-server start
+pnpm --filter @dentclinic/license-server test          # unit
+pnpm --filter @dentclinic/license-server test:e2e      # LICENSE_TEST_DATABASE_URL
+infrastructure/scripts/build-license-server.sh         # package for cPanel / VPS
+```

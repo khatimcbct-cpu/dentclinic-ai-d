@@ -201,14 +201,22 @@ line shown at the top of *Setup Node.js App*. Older alternatives:
 - **Migrations:** under *Remote MySQL®*, allow the build machine's IP, then run `pnpm db:migrate` from the build machine with `DATABASE_URL` pointing to the cPanel host. Remove the remote access afterwards.
 - **Setup token:** set a long random `SETUP_TOKEN` in the API application's environment variables, restart it, complete `/setup`, then remove the variable.
 
+## Licence
+
+`license.json` at the root of the package holds the licence server address and public key. The provider
+fills it when building (`LICENSE_SERVER_URL=… LICENSE_PUBLIC_KEY=… build-release.sh`) or sends it to the
+clinic, which replaces the file with the File Manager and restarts. Empty, the software runs without
+licensing. Then *Administration › Licence et mises à jour* → licence key. See [LICENSE_SERVER.md](LICENSE_SERVER.md).
+
 ## Upgrading
 
-1. Back up the database (*Backup* in cPanel, or `infrastructure/backup/backup.sh`) and the `.env` file.
-2. Build the new release, then upload and extract it next to the current one.
-3. Copy `.env` and `storage/` into the new folder and run `./migrate.sh`.
-4. Swap the folders (rename), then restart both applications.
+From 1.0.0: *Administration › Licence et mises à jour › Installer la mise à jour* (backup, installation,
+restart and automatic rollback). Manually, or once from 0.x: folder swap described in [UPDATES.md](UPDATES.md)
+(never extract a package over an installation: its `config.env` is an empty template). Update the cron command
+to `cd ~/dentclinic/cpanel/app && node task.cjs` (see `LISEZ-MOI-CPANEL.txt`).
 
 ## Backups
 
-Schedule `infrastructure/backup/backup.sh /home/cpuser/dentclinic/.env` in *Cron Jobs* and copy the archives
-off the server regularly. See [BACKUP_RESTORE.md](BACKUP_RESTORE.md).
+*Administration › Sauvegardes*: backups from the application, nightly automatic backup (taken by the cron
+task when the application sleeps), download and restore. Copy backups off the server regularly. See
+[BACKUP_RESTORE.md](BACKUP_RESTORE.md).

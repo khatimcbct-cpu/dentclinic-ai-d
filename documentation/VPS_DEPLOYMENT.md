@@ -20,6 +20,30 @@ MySQL must listen on `127.0.0.1` only (the default).
 Either build directly on the VPS (needs about 2 GB of RAM for the Next.js build) or upload a release package built
 with `infrastructure/scripts/build-release.sh` (see [CPANEL_DEPLOYMENT.md](CPANEL_DEPLOYMENT.md)).
 
+### Option A — release package (recommended: in-app updates with rollback)
+
+```bash
+sudo mkdir -p /opt/dentclinic && sudo chown dentclinic: /opt/dentclinic
+sudo -u dentclinic tar -C /opt -xzf dentclinic-X.Y.Z.tar.gz
+sudo -u dentclinic bash -c 'cp -a /opt/dentclinic-X.Y.Z/. /opt/dentclinic/ && rm -rf /opt/dentclinic-X.Y.Z'
+sudo -u dentclinic nano /opt/dentclinic/config.env      # APP_URL, DB_NAME, DB_USER, DB_PASSWORD
+sudo -u dentclinic nano /opt/dentclinic/license.json    # provided by the software provider (or empty)
+sudo cp /opt/dentclinic/infrastructure/vps/dentclinic.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now dentclinic
+```
+
+One service (`dentclinic`) runs the launcher on `127.0.0.1:3000`: web and API in one process, migrations
+applied at start-up, `Restart=always` so that in-app updates can restart it. In Nginx, send **every** path
+(including `/api/`) to `127.0.0.1:3000`. Schedule the tasks every 5 minutes (`crontab -u dentclinic -e`):
+
+```
+*/5 * * * * cd /opt/dentclinic/cpanel/app && /usr/bin/node task.cjs >> /opt/dentclinic/storage/tasks.log 2>&1
+```
+
+Updates: *Administration › Licence et mises à jour* (see [UPDATES.md](UPDATES.md)).
+
+### Option B — build from the repository (two services, updates with git)
+
 Building on the VPS:
 
 ```bash

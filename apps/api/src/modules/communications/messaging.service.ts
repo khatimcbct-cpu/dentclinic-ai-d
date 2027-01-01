@@ -25,6 +25,7 @@ import { AuditAction, AuditService } from '../audit/audit.service.js';
 import { MessagingSettingsService, type ActiveWhatsapp } from './messaging-settings.service.js';
 import { NotificationsService } from './notifications.service.js';
 import { WhatsappClient, type SendResult } from './whatsapp.client.js';
+import { LicenseService } from '../license/license.service.js';
 
 type MessageRow = Prisma.MessageGetPayload<object>;
 const MAX_ATTEMPTS = 3;
@@ -122,6 +123,7 @@ export class MessagingService {
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly license: LicenseService,
   ) {}
 
   // ── Building messages ──
@@ -224,6 +226,7 @@ export class MessagingService {
   /** Called after an appointment is booked or cancelled. Never throws: messaging must not break scheduling. */
   async onAppointmentEvent(appointmentId: string, event: 'created' | 'cancelled'): Promise<void> {
     try {
+      if (!this.license.canUse('whatsapp')) return;
       const active = await this.settings.active();
       if (!active) return;
       const purpose: MessagePurpose | null =
@@ -270,7 +273,9 @@ export class MessagingService {
         this.logger.error(`Follow-up rules failed: ${(e as Error).message}`);
       }
     }
-    const active = await this.settings.active();
+    // Nothing is sent while the licence is read-only or does not include WhatsApp: queued
+    // messages wait (and expire as usual) until it does.
+    const active = this.license.canUse('whatsapp') ? await this.settings.active() : null;
     if (active) {
       if (active.config.remindersEnabled) result.remindersQueued = await this.scheduleReminders(now, active.config.reminderHoursBefore);
       const base = { status: 'QUEUED', channel: 'WHATSAPP', direction: 'OUTBOUND', scheduledAt: { lte: now } } as const;
@@ -625,7 +630,7 @@ export class MessagingService {
       { name: patient ? `${patient.lastName} ${patient.firstName}` : phone },
       patient ? `/communications?patient=${patient.id}` : `/communications?phone=${encodeURIComponent(phone)}`,
     );
-    if (this.inboundHandler) {
+    if (this.inboundHandler && this.license.canUse('ai')) {
       const event: InboundEvent = {
         messageId: stored.id,
         phone,

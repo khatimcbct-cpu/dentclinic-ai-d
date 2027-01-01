@@ -25,3 +25,4 @@ export * from './schemas/campaigns.js';
 export * from './schemas/telephony.js';
 export * from './schemas/finance.js';
 export * from './schemas/reports.js';
+export * from './schemas/system.js';
