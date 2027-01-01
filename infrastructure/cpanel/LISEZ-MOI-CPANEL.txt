@@ -61,7 +61,9 @@ Si Node.js 22 n'est pas proposé, demandez-le à votre hébergeur.
    Settings › Show Hidden Files. Ce n'est pas nécessaire pour cette installation.)
 
 
-ÉTAPE 7 — Tâche Cron  (cPanel › Tâches Cron, seulement si vous utilisez WhatsApp)
+ÉTAPE 7 — Tâche Cron  (cPanel › Tâches Cron, recommandée)
+  Elle envoie les messages WhatsApp et les campagnes, et crée les relances automatiques
+  (Suivi & tâches) même quand personne n'utilise l'application.
   En haut de la page Setup Node.js App, cPanel affiche une commande qui commence par
   « source /home/cpuser/nodevenv/... ». Ajoutez une tâche « Toutes les 5 minutes » :
       source /home/cpuser/nodevenv/dentclinic/cpanel/app/22/bin/activate && cd /home/cpuser/dentclinic/api && node dist/cli/messaging-run.js >> /home/cpuser/dentclinic/storage/messaging.log 2>&1
